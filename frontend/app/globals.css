@@ -102,6 +102,38 @@
     }
   }
 
+  .featured-ad-bounce {
+    animation: featured-ad-bounce 2.6s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .featured-ad-bounce:hover,
+  .featured-ad-bounce:focus-within {
+    animation-play-state: paused;
+  }
+
+  @keyframes featured-ad-bounce {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    40% {
+      transform: translateY(-10px);
+    }
+    55% {
+      transform: translateY(-4px);
+    }
+    70% {
+      transform: translateY(-8px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .featured-ad-bounce {
+      animation: none;
+    }
+  }
+
   .btn-outline-white {
     @apply border-[1.5px] border-white/60 backdrop-blur-md bg-white/10 text-white transition-all duration-300 hover:bg-white hover:text-navy-800;
   }

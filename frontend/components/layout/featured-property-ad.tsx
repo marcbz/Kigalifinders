@@ -9,8 +9,10 @@ import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 const SESSION_DISMISS_KEY = "kr_featured_dubai_ad_dismissed";
 const AD_IMAGE =
   "https://res.cloudinary.com/opgcvbbk/image/upload/Dubai_Apartment.png";
+/** Intrinsic size of the Dubai creative (1024×1536) — keeps Next/Image from cropping. */
+const AD_IMAGE_WIDTH = 1024;
+const AD_IMAGE_HEIGHT = 1536;
 const AD_TITLE = "Lilac at DAMAC Hills";
-const AD_PRICE = "From $200,000";
 const WHATSAPP_MESSAGE =
   "Hello, I saw your featured Dubai property advertisement for Lilac at DAMAC Hills. I am interested in learning more. Could you please share the current prices, available units, payment plans, and more details?";
 
@@ -124,11 +126,12 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
         onClick={expand}
         aria-label="Reopen featured Dubai property advertisement"
         className={`fixed z-[55] right-3 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
+          featured-ad-bounce
           inline-flex items-center gap-1.5 rounded-l-xl rounded-r-md
           bg-navy-800 text-white shadow-lg shadow-navy-800/25
           border border-gold-500/40 pl-2.5 pr-3 py-2.5
-          hover:bg-navy-700 hover:border-gold-500/70 transition-all duration-300 cursor-pointer
-          ${entered ? "opacity-100 translate-x-0" : "opacity-0 translate-x-3"}`}
+          hover:bg-navy-700 hover:border-gold-500/70 transition-opacity duration-300 cursor-pointer
+          ${entered ? "opacity-100" : "opacity-0"}`}
       >
         <ChevronRight className="w-3.5 h-3.5 rotate-180 text-gold-400" />
         <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-gold-400">
@@ -145,11 +148,12 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
         onClick={expand}
         aria-label="Expand featured Dubai property advertisement"
         className={`fixed z-[55] right-0 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
+          featured-ad-bounce
           flex flex-col items-center gap-2 rounded-l-xl
           bg-white dark:bg-card border border-r-0 border-gray-200 dark:border-border
           shadow-xl shadow-navy-800/15 px-2.5 py-3
-          hover:bg-cream dark:hover:bg-navy-800/40 transition-all duration-300 cursor-pointer
-          ${entered ? "opacity-100 translate-x-0" : "opacity-0 translate-x-4"}`}
+          hover:bg-cream dark:hover:bg-navy-800/40 transition-opacity duration-300 cursor-pointer
+          ${entered ? "opacity-100" : "opacity-0"}`}
       >
         <span className="text-[10px] font-bold tracking-[0.18em] uppercase text-navy-800 dark:text-gold-400 [writing-mode:vertical-rl] rotate-180">
           Dubai · Lilac
@@ -167,84 +171,77 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
       className={`fixed z-[55]
         right-3 left-auto
         bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
-        w-[min(268px,calc(100vw-1.5rem))] sm:w-[280px]
-        transition-all duration-300 ease-out
-        ${entered ? "opacity-100 translate-x-0" : "opacity-0 translate-x-5"}`}
+        w-[min(300px,calc(100vw-1.5rem))] sm:w-[320px]
+        max-h-[min(78vh,720px)]
+        transition-opacity duration-300 ease-out
+        ${entered ? "opacity-100" : "opacity-0"}`}
     >
-      <div className="relative overflow-hidden rounded-2xl bg-white dark:bg-card border border-gray-200/90 dark:border-border shadow-[0_12px_40px_-8px_rgba(10,30,63,0.28)]">
-        <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-2">
-          <span className="text-[10px] font-bold tracking-[0.16em] uppercase text-gold-600">
-            Featured Property
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={minimize}
-              aria-label="Minimize advertisement"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full
-                text-gray-500 hover:text-navy-800 hover:bg-gray-100
-                dark:hover:text-white dark:hover:bg-white/10
-                transition-colors cursor-pointer"
-            >
-              <Minimize2 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={dismiss}
-              aria-label="Close advertisement"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full
-                text-gray-500 hover:text-navy-800 hover:bg-gray-100
-                dark:hover:text-white dark:hover:bg-white/10
-                transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group block relative mx-3 overflow-hidden rounded-xl cursor-pointer"
-          aria-label={`${AD_TITLE} — open WhatsApp enquiry`}
-        >
-          <div className="relative aspect-[4/3] bg-navy-800/5">
-            <Image
-              src={AD_IMAGE}
-              alt={`${AD_TITLE}, Dubai — properties starting from $200,000`}
-              fill
-              sizes="280px"
-              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-              priority={false}
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-900/70 via-transparent to-transparent opacity-90" />
-            <div className="absolute bottom-0 left-0 right-0 p-3 text-white">
-              <p className="font-serif text-[15px] font-bold leading-tight drop-shadow-sm">
-                {AD_TITLE}
-              </p>
-              <p className="mt-0.5 text-[11px] font-medium text-white/90">
-                Dubai · {AD_PRICE}
-              </p>
+      <div className="featured-ad-bounce">
+        <div className="relative overflow-hidden rounded-2xl bg-white dark:bg-card border border-gray-200/90 dark:border-border shadow-[0_12px_40px_-8px_rgba(10,30,63,0.28)] max-h-[min(78vh,720px)] flex flex-col">
+          <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-2 shrink-0">
+            <span className="text-[10px] font-bold tracking-[0.16em] uppercase text-gold-600">
+              Featured Property
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={minimize}
+                aria-label="Minimize advertisement"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full
+                  text-gray-500 hover:text-navy-800 hover:bg-gray-100
+                  dark:hover:text-white dark:hover:bg-white/10
+                  transition-colors cursor-pointer"
+              >
+                <Minimize2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={dismiss}
+                aria-label="Close advertisement"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full
+                  text-gray-500 hover:text-navy-800 hover:bg-gray-100
+                  dark:hover:text-white dark:hover:bg-white/10
+                  transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
           </div>
-        </a>
 
-        <div className="p-3 pt-2.5">
           <a
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="group flex w-full items-center justify-center gap-2 rounded-xl
-              bg-[#25D366] hover:bg-[#1ebe57] active:bg-[#1aa850]
-              text-white text-[12px] sm:text-[13px] font-bold tracking-wide
-              px-3 py-3 shadow-md shadow-[#25D366]/25
-              transition-all duration-200 cursor-pointer
-              hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#25D366]/35"
+            className="group block relative mx-3 overflow-y-auto overflow-x-hidden rounded-xl cursor-pointer min-h-0"
+            aria-label={`${AD_TITLE} — open WhatsApp enquiry`}
           >
-            <WhatsAppIcon className="w-[18px] h-[18px] shrink-0" />
-            <span>GET PRICES ON WHATSAPP</span>
+            <Image
+              src={AD_IMAGE}
+              alt={`${AD_TITLE}, Dubai — properties starting from $200,000`}
+              width={AD_IMAGE_WIDTH}
+              height={AD_IMAGE_HEIGHT}
+              sizes="320px"
+              className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.015]"
+              priority={false}
+            />
           </a>
+
+          <div className="p-3 pt-2.5 shrink-0">
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex w-full items-center justify-center gap-2 rounded-xl
+                bg-[#25D366] hover:bg-[#1ebe57] active:bg-[#1aa850]
+                text-white text-[12px] sm:text-[13px] font-bold tracking-wide
+                px-3 py-3 shadow-md shadow-[#25D366]/25
+                transition-all duration-200 cursor-pointer
+                hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#25D366]/35"
+            >
+              <WhatsAppIcon className="w-[18px] h-[18px] shrink-0" />
+              <span>GET PRICES ON WHATSAPP</span>
+            </a>
+          </div>
         </div>
       </div>
     </aside>
