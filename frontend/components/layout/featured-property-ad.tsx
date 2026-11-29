@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Minimize2, X } from "lucide-react";
@@ -67,6 +67,9 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
   const [mode, setMode] = useState<AdMode>("full");
   const [ready, setReady] = useState(false);
   const [entered, setEntered] = useState(false);
+  /** Bounce only after settle — avoids a frantic restart on minimize/close. */
+  const [bounce, setBounce] = useState(false);
+  const timers = useRef<number[]>([]);
 
   const phone = resolveWhatsApp(whatsapp);
   const href = useMemo(
@@ -74,50 +77,59 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     [phone],
   );
 
+  const clearTimers = useCallback(() => {
+    timers.current.forEach((id) => window.clearTimeout(id));
+    timers.current = [];
+  }, []);
+
+  const settleInto = useCallback(
+    (next: AdMode) => {
+      clearTimers();
+      setBounce(false);
+      setEntered(false);
+      const t1 = window.setTimeout(() => {
+        setMode(next);
+        const t2 = window.setTimeout(() => {
+          setEntered(true);
+          const t3 = window.setTimeout(() => setBounce(true), 700);
+          timers.current.push(t3);
+        }, 40);
+        timers.current.push(t2);
+      }, 200);
+      timers.current.push(t1);
+    },
+    [clearTimers],
+  );
+
   useEffect(() => {
     if (!allowed) return;
     const dismissed = readDismissed();
     setMode(dismissed ? "launcher" : "full");
     setReady(true);
-    const t = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => setEntered(true));
-    });
-    return () => window.cancelAnimationFrame(t);
-  }, [allowed]);
+    setBounce(false);
+    const t1 = window.setTimeout(() => setEntered(true), 50);
+    const t2 = window.setTimeout(() => setBounce(true), 900);
+    timers.current.push(t1, t2);
+    return () => clearTimers();
+  }, [allowed, clearTimers]);
 
   const minimize = useCallback(() => {
-    setEntered(false);
-    window.setTimeout(() => {
-      setMode("minimized");
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => setEntered(true));
-      });
-    }, 180);
-  }, []);
+    settleInto("minimized");
+  }, [settleInto]);
 
   const expand = useCallback(() => {
-    setEntered(false);
-    window.setTimeout(() => {
-      setMode("full");
-      clearDismissed();
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => setEntered(true));
-      });
-    }, 160);
-  }, []);
+    clearDismissed();
+    settleInto("full");
+  }, [settleInto]);
 
   const dismiss = useCallback(() => {
-    setEntered(false);
     writeDismissed();
-    window.setTimeout(() => {
-      setMode("launcher");
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => setEntered(true));
-      });
-    }, 180);
-  }, []);
+    settleInto("launcher");
+  }, [settleInto]);
 
   if (!allowed || !ready) return null;
+
+  const bounceCls = bounce ? "featured-ad-bounce" : "";
 
   if (mode === "launcher") {
     return (
@@ -126,7 +138,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
         onClick={expand}
         aria-label="Reopen featured Dubai property advertisement"
         className={`fixed z-[55] right-3 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
-          featured-ad-bounce
+          ${bounceCls}
           inline-flex items-center gap-1.5 rounded-l-xl rounded-r-md
           bg-navy-800 text-white shadow-lg shadow-navy-800/25
           border border-gold-500/40 pl-2.5 pr-3 py-2.5
@@ -148,7 +160,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
         onClick={expand}
         aria-label="Expand featured Dubai property advertisement"
         className={`fixed z-[55] right-0 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
-          featured-ad-bounce
+          ${bounceCls}
           flex flex-col items-center gap-2 rounded-l-xl
           bg-white dark:bg-card border border-r-0 border-gray-200 dark:border-border
           shadow-xl shadow-navy-800/15 px-2.5 py-3
@@ -171,13 +183,12 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
       className={`fixed z-[55]
         right-3 left-auto
         bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
-        w-[min(300px,calc(100vw-1.5rem))] sm:w-[320px]
-        max-h-[min(78vh,720px)]
+        w-[min(240px,calc(100vw-1.5rem))] sm:w-[300px]
         transition-opacity duration-300 ease-out
         ${entered ? "opacity-100" : "opacity-0"}`}
     >
-      <div className="featured-ad-bounce">
-        <div className="relative overflow-hidden rounded-2xl bg-white dark:bg-card border border-gray-200/90 dark:border-border shadow-[0_12px_40px_-8px_rgba(10,30,63,0.28)] max-h-[min(78vh,720px)] flex flex-col">
+      <div className={bounceCls}>
+        <div className="relative overflow-hidden rounded-2xl bg-white dark:bg-card border border-gray-200/90 dark:border-border shadow-[0_12px_40px_-8px_rgba(10,30,63,0.28)] flex flex-col">
           <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-2 shrink-0">
             <span className="text-[10px] font-bold tracking-[0.16em] uppercase text-gold-600">
               Featured Property
@@ -212,7 +223,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="group block relative mx-3 overflow-y-auto overflow-x-hidden rounded-xl cursor-pointer min-h-0"
+            className="group block relative mx-3 overflow-hidden rounded-xl cursor-pointer"
             aria-label={`${AD_TITLE} — open WhatsApp enquiry`}
           >
             <Image
@@ -220,7 +231,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
               alt={`${AD_TITLE}, Dubai — properties starting from $200,000`}
               width={AD_IMAGE_WIDTH}
               height={AD_IMAGE_HEIGHT}
-              sizes="320px"
+              sizes="(max-width: 640px) 240px, 300px"
               className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.015]"
               priority={false}
             />
@@ -239,7 +250,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
                 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#25D366]/35"
             >
               <WhatsAppIcon className="w-[18px] h-[18px] shrink-0" />
-              <span>GET PRICES ON WHATSAPP</span>
+              <span>Own Yours Today!!</span>
             </a>
           </div>
         </div>
