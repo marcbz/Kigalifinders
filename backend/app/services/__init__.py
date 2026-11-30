@@ -122,10 +122,9 @@ class HomepageService:
             client_rating=settings_map.get("stats", {}).get("client_rating", 4.9),
         )
 
-        # Keep the homepage HTML lean — fewer cards = smaller RSC payload + fewer images.
-        featured = await prop_repo.get_featured(limit=6)
-        furnished = await prop_repo.get_featured_furnished(limit=4)
-        plots = await prop_repo.get_featured_for_sale(limit=4)
+        featured = await prop_repo.get_featured(limit=9)
+        furnished = await prop_repo.get_featured_furnished(limit=6)
+        plots = await prop_repo.get_featured_for_sale(limit=6)
 
         testimonials_result = await self.db.execute(
             select(Testimonial).where(Testimonial.is_active == True, Testimonial.is_featured == True).limit(3)

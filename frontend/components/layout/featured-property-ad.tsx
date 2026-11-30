@@ -7,8 +7,8 @@ import { ChevronRight, Minimize2, X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 
 const SESSION_DISMISS_KEY = "kr_featured_dubai_ad_dismissed";
-/** Well after Lighthouse's LCP window so the flyer never becomes the LCP element. */
-const APPEAR_DELAY_MS = 12_000;
+/** Delay so the hero can paint first; applies on homepage and browse pages. */
+const APPEAR_DELAY_MS = 8_000;
 /** Cloudinary transform: mobile-sized WebP/AVIF instead of the full 1024×1536 PNG. */
 const AD_IMAGE =
   "https://res.cloudinary.com/opgcvbbk/image/upload/f_auto,q_auto:eco,c_limit,w_600/Dubai_Apartment.png";
@@ -25,12 +25,12 @@ function resolveWhatsApp(value?: string) {
 }
 
 /**
- * Show on property browse pages — never on the homepage (keeps LCP on the hero).
+ * Show on the homepage and pages whose primary purpose is browsing properties.
  * Hide on About, Contact, Blog, Research, Admin, legal, booking, etc.
  */
 export function isPropertyBrowsePath(pathname: string | null): boolean {
   if (!pathname) return false;
-  if (pathname === "/") return false;
+  if (pathname === "/") return true;
   if (pathname === "/properties" || pathname.startsWith("/properties/")) return true;
   if (pathname === "/rentals" || pathname.startsWith("/rentals/")) return true;
   if (pathname === "/area" || pathname.startsWith("/area/")) return true;
