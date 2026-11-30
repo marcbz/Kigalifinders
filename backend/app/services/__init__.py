@@ -122,9 +122,10 @@ class HomepageService:
             client_rating=settings_map.get("stats", {}).get("client_rating", 4.9),
         )
 
-        featured = await prop_repo.get_featured(limit=9)
-        furnished = await prop_repo.get_featured_furnished(limit=6)
-        plots = await prop_repo.get_featured_for_sale(limit=6)
+        # Keep the homepage HTML lean — fewer cards = smaller RSC payload + fewer images.
+        featured = await prop_repo.get_featured(limit=6)
+        furnished = await prop_repo.get_featured_furnished(limit=4)
+        plots = await prop_repo.get_featured_for_sale(limit=4)
 
         testimonials_result = await self.db.execute(
             select(Testimonial).where(Testimonial.is_active == True, Testimonial.is_featured == True).limit(3)
@@ -144,7 +145,7 @@ class HomepageService:
             .options(selectinload(Neighborhood.district))
             .where(Neighborhood.is_active == True)
             .order_by(Neighborhood.property_count.desc())
-            .limit(24)
+            .limit(16)
         )
         neighborhoods = [
             NeighborhoodResponse(
@@ -172,7 +173,7 @@ class HomepageService:
         ]
 
         faq_result = await self.db.execute(
-            select(FAQ).where(FAQ.is_active == True).order_by(FAQ.sort_order).limit(10)
+            select(FAQ).where(FAQ.is_active == True).order_by(FAQ.sort_order).limit(6)
         )
         faqs = [FAQResponse.model_validate(f) for f in faq_result.scalars().all()]
 

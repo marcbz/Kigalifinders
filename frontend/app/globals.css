@@ -102,27 +102,62 @@
     }
   }
 
+  /* Full flyer: soft lift, then a long rest so it is not distracting. */
   .featured-ad-bounce {
-    animation: featured-ad-bounce 3.4s ease-in-out infinite;
+    animation: featured-ad-bounce 9s ease-in-out infinite;
     will-change: transform;
   }
 
-  .featured-ad-bounce:hover {
+  /* Minimized / launcher tab: 2 short nudges, then quiet until the next cycle. */
+  .featured-ad-bounce-tab {
+    animation: featured-ad-bounce-tab 10s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .featured-ad-bounce:hover,
+  .featured-ad-bounce-tab:hover {
     animation-play-state: paused;
   }
 
   @keyframes featured-ad-bounce {
     0%,
+    12%,
     100% {
       transform: translateY(0);
     }
-    50% {
-      transform: translateY(-6px);
+    6% {
+      transform: translateY(-5px);
+    }
+    18%,
+    30% {
+      transform: translateY(0);
+    }
+    24% {
+      transform: translateY(-4px);
+    }
+  }
+
+  @keyframes featured-ad-bounce-tab {
+    0%,
+    10%,
+    100% {
+      transform: translateY(0);
+    }
+    5% {
+      transform: translateY(-4px);
+    }
+    15%,
+    25% {
+      transform: translateY(0);
+    }
+    20% {
+      transform: translateY(-3px);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .featured-ad-bounce {
+    .featured-ad-bounce,
+    .featured-ad-bounce-tab {
       animation: none;
     }
   }

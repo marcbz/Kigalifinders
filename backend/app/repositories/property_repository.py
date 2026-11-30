@@ -41,6 +41,15 @@ class PropertyRepository:
         self.db = db
 
     def _base_query(self):
+        # List cards only need location + primary image — skip amenities/agent (detail-only).
+        return select(Property).options(
+            selectinload(Property.district),
+            selectinload(Property.neighborhood),
+            selectinload(Property.property_type),
+            selectinload(Property.images),
+        )
+
+    def _detail_query(self):
         return select(Property).options(
             selectinload(Property.district),
             selectinload(Property.neighborhood),
@@ -300,7 +309,7 @@ class PropertyRepository:
         allow_soft_unavailable: bool = False,
     ) -> Optional[PropertyDetail]:
         normalized = slug.strip().lower()
-        query = self._base_query().where(Property.slug == normalized)
+        query = self._detail_query().where(Property.slug == normalized)
         if published_only:
             query = query.where(Property.status == PropertyStatusEnum.PUBLISHED)
         elif allow_soft_unavailable:
@@ -334,7 +343,7 @@ class PropertyRepository:
         )
 
     async def get_by_id(self, property_id: UUID) -> Optional[Property]:
-        result = await self.db.execute(self._base_query().where(Property.id == property_id))
+        result = await self.db.execute(self._detail_query().where(Property.id == property_id))
         return result.scalar_one_or_none()
 
     async def get_featured(self, limit: int = 6, listing_type: Optional[str] = None) -> Sequence[PropertyListItem]:

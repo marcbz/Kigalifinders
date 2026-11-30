@@ -1,17 +1,16 @@
 "use client";
 
 import { Share2 } from "lucide-react";
-import type { PropertyListItem } from "@/types";
 
-export function PropertyCardActions({ property }: { property: PropertyListItem }) {
+export function PropertyCardActions({ title, slug }: { title: string; slug: string }) {
   const onShare = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const url = `${window.location.origin}/properties/${property.slug}`;
-    const text = `Check out ${property.title} on Kigali Rent: ${url}`;
+    const url = `${window.location.origin}/properties/${slug}`;
+    const text = `Check out ${title} on Kigali Rent: ${url}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: property.title, text, url });
+        await navigator.share({ title, text, url });
         return;
       } catch {
         // fall through

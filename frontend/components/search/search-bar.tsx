@@ -49,10 +49,42 @@ export function SearchBar() {
   const isHomepage = pathname === "/";
   const searchParams = useSearchParams();
 
+  // Defer filter API calls until idle / first interaction so they don't contend with LCP.
+  const [filtersEnabled, setFiltersEnabled] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const enable = () => {
+      if (!cancelled) setFiltersEnabled(true);
+    };
+    const onInteract = () => enable();
+    window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
+    window.addEventListener("keydown", onInteract, { once: true });
+
+    const ric = (window as Window & { requestIdleCallback?: typeof requestIdleCallback })
+      .requestIdleCallback;
+    let idleId: number | undefined;
+    let timeoutId: number | undefined;
+    if (typeof ric === "function") {
+      idleId = ric(enable, { timeout: 4500 });
+    } else {
+      timeoutId = window.setTimeout(enable, 2000);
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("pointerdown", onInteract);
+      window.removeEventListener("keydown", onInteract);
+      if (idleId != null) window.cancelIdleCallback?.(idleId);
+      if (timeoutId != null) window.clearTimeout(timeoutId);
+    };
+  }, []);
+
   const { data: neighborhoods = [] } = useQuery({
     queryKey: ["neighborhoods"],
     queryFn: locationService.neighborhoods,
     staleTime: 10 * 60 * 1000,
+    enabled: filtersEnabled,
   });
 
   const searchNeighborhoods = neighborhoodsForSearchFilter(
@@ -63,6 +95,7 @@ export function SearchBar() {
     queryKey: ["property-types"],
     queryFn: locationService.propertyTypes,
     staleTime: 10 * 60 * 1000,
+    enabled: filtersEnabled,
   });
 
   const [isBusy, setIsBusy] = useState(false);

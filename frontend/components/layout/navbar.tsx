@@ -26,7 +26,7 @@ export function Navbar({ bookingUrl }: NavbarProps) {
 
   return (
     <>
-      <nav className="sticky top-0 z-50 backdrop-blur-xl bg-white/95 dark:bg-navy-900/95 border-b border-gray-100 dark:border-navy-800 overflow-x-clip">
+      <nav className="sticky top-0 z-50 bg-white dark:bg-navy-900 border-b border-gray-100 dark:border-navy-800 overflow-x-clip">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-4 flex items-center gap-2 sm:gap-3">
           <Link href="/" className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-full bg-navy-800 flex items-center justify-center shrink-0">

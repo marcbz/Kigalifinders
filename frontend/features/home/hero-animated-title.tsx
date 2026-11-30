@@ -4,7 +4,7 @@
  */
 export function HeroAnimatedTitleLine() {
   return (
-    <span className="hero-title-mark hero-title-mark--loop relative inline-block whitespace-nowrap">
+    <span className="hero-title-mark hero-title-mark--sweep relative inline-block whitespace-nowrap">
       <span className="relative z-[1]">
         Find Your{" "}
         <span className="gold-text italic">Dream Home</span>

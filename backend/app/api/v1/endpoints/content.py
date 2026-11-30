@@ -28,7 +28,7 @@ from app.services import DashboardService, HomepageService
 router = APIRouter(tags=["Public Content"])
 
 
-@router.get("/homepage", response_model=HomepageData)
+@router.get("/homepage", response_model=HomepageData, response_model_exclude_none=True)
 async def homepage(
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],

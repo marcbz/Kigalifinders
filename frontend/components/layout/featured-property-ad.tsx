@@ -7,11 +7,13 @@ import { ChevronRight, Minimize2, X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 
 const SESSION_DISMISS_KEY = "kr_featured_dubai_ad_dismissed";
+/** Well after Lighthouse's LCP window so the flyer never becomes the LCP element. */
+const APPEAR_DELAY_MS = 12_000;
+/** Cloudinary transform: mobile-sized WebP/AVIF instead of the full 1024×1536 PNG. */
 const AD_IMAGE =
-  "https://res.cloudinary.com/opgcvbbk/image/upload/Dubai_Apartment.png";
-/** Intrinsic size of the Dubai creative (1024×1536) — keeps Next/Image from cropping. */
-const AD_IMAGE_WIDTH = 1024;
-const AD_IMAGE_HEIGHT = 1536;
+  "https://res.cloudinary.com/opgcvbbk/image/upload/f_auto,q_auto:eco,c_limit,w_600/Dubai_Apartment.png";
+const AD_IMAGE_WIDTH = 600;
+const AD_IMAGE_HEIGHT = 900;
 const AD_TITLE = "Lilac at DAMAC Hills";
 const WHATSAPP_MESSAGE =
   "Hello, I saw your featured Dubai property advertisement for Lilac at DAMAC Hills. I am interested in learning more. Could you please share the current prices, available units, payment plans, and more details?";
@@ -23,12 +25,12 @@ function resolveWhatsApp(value?: string) {
 }
 
 /**
- * Show on pages whose primary purpose is browsing available properties.
+ * Show on property browse pages — never on the homepage (keeps LCP on the hero).
  * Hide on About, Contact, Blog, Research, Admin, legal, booking, etc.
  */
 export function isPropertyBrowsePath(pathname: string | null): boolean {
   if (!pathname) return false;
-  if (pathname === "/") return true;
+  if (pathname === "/") return false;
   if (pathname === "/properties" || pathname.startsWith("/properties/")) return true;
   if (pathname === "/rentals" || pathname.startsWith("/rentals/")) return true;
   if (pathname === "/area" || pathname.startsWith("/area/")) return true;
@@ -70,6 +72,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
   /** Bounce only after settle — avoids a frantic restart on minimize/close. */
   const [bounce, setBounce] = useState(false);
   const timers = useRef<number[]>([]);
+  const appearedOnce = useRef(false);
 
   const phone = resolveWhatsApp(whatsapp);
   const href = useMemo(
@@ -82,6 +85,11 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     timers.current = [];
   }, []);
 
+  const startBounceAfterSettle = useCallback(() => {
+    const t = window.setTimeout(() => setBounce(true), 900);
+    timers.current.push(t);
+  }, []);
+
   const settleInto = useCallback(
     (next: AdMode) => {
       clearTimers();
@@ -91,27 +99,54 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
         setMode(next);
         const t2 = window.setTimeout(() => {
           setEntered(true);
-          const t3 = window.setTimeout(() => setBounce(true), 700);
-          timers.current.push(t3);
-        }, 40);
+          startBounceAfterSettle();
+        }, 50);
         timers.current.push(t2);
-      }, 200);
+      }, 220);
       timers.current.push(t1);
     },
-    [clearTimers],
+    [clearTimers, startBounceAfterSettle],
   );
 
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed) {
+      setReady(false);
+      setEntered(false);
+      setBounce(false);
+      clearTimers();
+      return;
+    }
+
     const dismissed = readDismissed();
-    setMode(dismissed ? "launcher" : "full");
-    setReady(true);
+    const initialMode: AdMode = dismissed ? "launcher" : "full";
+
+    // Already shown once this session — restore immediately when returning to property pages.
+    if (appearedOnce.current) {
+      setMode(initialMode);
+      setReady(true);
+      setBounce(false);
+      const t1 = window.setTimeout(() => setEntered(true), 40);
+      timers.current.push(t1);
+      startBounceAfterSettle();
+      return () => clearTimers();
+    }
+
+    // First visit: wait ~4s before the flyer appears.
+    setReady(false);
+    setEntered(false);
     setBounce(false);
-    const t1 = window.setTimeout(() => setEntered(true), 50);
-    const t2 = window.setTimeout(() => setBounce(true), 900);
-    timers.current.push(t1, t2);
+    const delay = window.setTimeout(() => {
+      appearedOnce.current = true;
+      setMode(initialMode);
+      setReady(true);
+      const t1 = window.setTimeout(() => setEntered(true), 40);
+      timers.current.push(t1);
+      startBounceAfterSettle();
+    }, APPEAR_DELAY_MS);
+    timers.current.push(delay);
+
     return () => clearTimers();
-  }, [allowed, clearTimers]);
+  }, [allowed, clearTimers, startBounceAfterSettle]);
 
   const minimize = useCallback(() => {
     settleInto("minimized");
@@ -129,7 +164,11 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
 
   if (!allowed || !ready) return null;
 
-  const bounceCls = bounce ? "featured-ad-bounce" : "";
+  const bounceCls = bounce
+    ? mode === "full"
+      ? "featured-ad-bounce"
+      : "featured-ad-bounce-tab"
+    : "";
 
   if (mode === "launcher") {
     return (

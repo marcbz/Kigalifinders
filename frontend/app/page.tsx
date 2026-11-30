@@ -5,7 +5,7 @@ import { SearchBarPlaceholder } from "@/components/search/search-bar-placeholder
 import { DeferredSearchBar } from "@/components/search/deferred-search-bar";
 import { HomePageContent, HomePageFallback } from "@/features/home/home-page-content";
 import { HomeWebPageJsonLd } from "@/components/seo/organization-jsonld";
-import { DEFAULT_HERO_IMAGE, DEFAULT_HERO_IMAGE_MOBILE } from "@/lib/hero-image";
+import { DEFAULT_HERO_IMAGE } from "@/lib/hero-image";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://kigalirent.com";
 
@@ -50,15 +50,7 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <>
-      {/* Homepage-only LCP preloads — keep off other routes */}
-      <link
-        rel="preload"
-        as="image"
-        href={DEFAULT_HERO_IMAGE_MOBILE}
-        type="image/webp"
-        media="(max-width: 767px)"
-        fetchPriority="high"
-      />
+      {/* Desktop hero is CSS-background — preload only that; mobile uses next/image priority */}
       <link
         rel="preload"
         as="image"

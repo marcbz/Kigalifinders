@@ -83,8 +83,8 @@ export function SiteChrome({
       <Navbar bookingUrl={bookingUrl} />
       <main>{children}</main>
       <Footer phone={phone} whatsapp={whatsapp} address={address} hours={hours} bookingUrl={bookingUrl} social={social} />
-      <FloatingCTAs phone={phone} whatsapp={whatsapp} />
-      <AfterIdle>
+      <AfterIdle timeout={5000}>
+        <FloatingCTAs phone={phone} whatsapp={whatsapp} />
         <FeaturedPropertyAd whatsapp={whatsapp} />
       </AfterIdle>
     </>

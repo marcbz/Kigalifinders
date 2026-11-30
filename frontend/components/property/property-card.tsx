@@ -51,7 +51,7 @@ export function PropertyCard({ property }: PropertyCardProps) {
             </span>
           )}
         </div>
-        <PropertyCardActions property={property} />
+        <PropertyCardActions title={property.title} slug={property.slug} />
       </PropertyImageFrame>
 
       <div className="p-6 relative z-[2] pointer-events-none">
