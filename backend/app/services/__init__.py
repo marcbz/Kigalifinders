@@ -23,7 +23,6 @@ from app.models import (
     Testimonial,
     User,
 )
-from app.services.location_counts import sync_location_counts
 from app.repositories.property_repository import PropertyRepository
 from app.schemas import (
     BlogPostListItem,
@@ -103,7 +102,8 @@ class HomepageService:
         }
 
     async def get_homepage_data(self) -> HomepageData:
-        await sync_location_counts(self.db)
+        # Location counts are refreshed on listing create/update/delete — not on every
+        # public homepage read (that write path was a major TTFB cost on cache miss).
         prop_repo = PropertyRepository(self.db)
 
         total_props = (
@@ -138,11 +138,13 @@ class HomepageService:
         )
         districts = [DistrictResponse.model_validate(d) for d in districts_result.scalars().all()]
 
+        # Homepage areas UI only needs the top neighbourhoods (not the full table).
         neighborhoods_result = await self.db.execute(
             select(Neighborhood)
             .options(selectinload(Neighborhood.district))
             .where(Neighborhood.is_active == True)
             .order_by(Neighborhood.property_count.desc())
+            .limit(24)
         )
         neighborhoods = [
             NeighborhoodResponse(

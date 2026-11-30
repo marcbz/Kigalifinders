@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { TopBar } from "@/components/layout/top-bar";
 import { Navbar } from "@/components/layout/navbar";
@@ -26,6 +27,37 @@ const FeaturedPropertyAd = dynamic(
     ),
   { ssr: false },
 );
+
+/** Mount non-critical chrome only after idle so LCP/FCP stay free of ad/popup JS. */
+function AfterIdle({ children, timeout = 3500 }: { children: ReactNode; timeout?: number }) {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const show = () => {
+      if (!cancelled) setReady(true);
+    };
+
+    const ric = (window as Window & { requestIdleCallback?: typeof requestIdleCallback })
+      .requestIdleCallback;
+    if (typeof ric === "function") {
+      const id = ric(show, { timeout });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback?.(id);
+      };
+    }
+
+    const t = window.setTimeout(show, Math.min(timeout, 1500));
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [timeout]);
+
+  if (!ready) return null;
+  return children;
+}
 
 export function SiteChrome({
   children,
@@ -60,8 +92,10 @@ export function SiteChrome({
       <main>{children}</main>
       <Footer phone={phone} whatsapp={whatsapp} address={address} hours={hours} bookingUrl={bookingUrl} social={social} />
       <FloatingCTAs phone={phone} whatsapp={whatsapp} />
-      <FeaturedPropertyAd whatsapp={whatsapp} />
-      <CommissionerFlyerPopup whatsapp={whatsapp} />
+      <AfterIdle>
+        <FeaturedPropertyAd whatsapp={whatsapp} />
+        <CommissionerFlyerPopup whatsapp={whatsapp} />
+      </AfterIdle>
     </>
   );
 }

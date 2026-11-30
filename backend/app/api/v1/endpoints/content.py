@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -29,7 +29,12 @@ router = APIRouter(tags=["Public Content"])
 
 
 @router.get("/homepage", response_model=HomepageData)
-async def homepage(db: Annotated[AsyncSession, Depends(get_db)]):
+async def homepage(
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    # Align with Next.js homepage revalidate (120s); allow CDN to serve stale briefly.
+    response.headers["Cache-Control"] = "public, s-maxage=120, stale-while-revalidate=600"
     return await HomepageService(db).get_homepage_data()
 
 

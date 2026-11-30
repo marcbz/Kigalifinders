@@ -23,10 +23,11 @@ const nextConfig = {
       "@radix-ui/react-tabs",
     ],
   },
-  // Next streams <title>/<meta> into <body> for clients it doesn't recognise as
-  // "HTML-limited" bots. AI crawlers (GPTBot, OAI-SearchBot, PerplexityBot,
-  // ClaudeBot) don't run JS, so they never saw page titles. Block for everyone.
-  htmlLimitedBots: /.*/,
+  // Keep titles/meta in the initial <head> for crawlers that don't run JS
+  // (classic search bots + AI crawlers). Do NOT match every browser — that
+  // forces generateMetadata to block document streaming and hurts TTFB/FCP.
+  htmlLimitedBots:
+    /googlebot|bingbot|slurp|duckduckbot|baiduspider|yandex(bot)?|sogou|exabot|facebot|ia_archiver|facebookexternalhit|facebookcatalog|twitterbot|linkedinbot|slackbot|discordbot|whatsapp|skypeuripreview|applebot|embedly|quora link preview|redditbot|pinterest|flipboard|tumblr|bitlybot|nuzzel|outbrain|qwantify|telegram(bot)?|gptbot|chatgpt-user|oai-searchbot|claudebot|anthropic|perplexitybot|bytespider|cohere-ai|meta-externalagent|chrome-lighthouse|google page speed|mediapartners-google|storebot-google/i,
   poweredByHeader: false,
   compress: true,
   async redirects() {

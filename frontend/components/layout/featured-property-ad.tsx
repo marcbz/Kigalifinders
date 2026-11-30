@@ -234,6 +234,8 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
               sizes="(max-width: 640px) 240px, 300px"
               className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.015]"
               priority={false}
+              loading="lazy"
+              fetchPriority="low"
             />
           </a>
 
