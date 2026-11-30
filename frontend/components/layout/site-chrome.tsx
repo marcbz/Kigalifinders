@@ -12,14 +12,6 @@ const FloatingCTAs = dynamic(
   { ssr: false },
 );
 
-const CommissionerFlyerPopup = dynamic(
-  () =>
-    import("@/components/layout/commissioner-flyer-popup").then(
-      (m) => m.CommissionerFlyerPopup,
-    ),
-  { ssr: false },
-);
-
 const FeaturedPropertyAd = dynamic(
   () =>
     import("@/components/layout/featured-property-ad").then(
@@ -94,7 +86,6 @@ export function SiteChrome({
       <FloatingCTAs phone={phone} whatsapp={whatsapp} />
       <AfterIdle>
         <FeaturedPropertyAd whatsapp={whatsapp} />
-        <CommissionerFlyerPopup whatsapp={whatsapp} />
       </AfterIdle>
     </>
   );
