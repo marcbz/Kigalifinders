@@ -368,7 +368,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
 
           <div className="relative mx-3">
             <div
-              className={`relative overflow-hidden rounded-xl bg-navy-800/5 touch-pan-y ${OFFER_FRAME}`}
+              className={`relative overflow-hidden rounded-xl bg-navy-900 touch-pan-y ${OFFER_FRAME}`}
               onTouchStart={onTouchStart}
               onTouchEnd={onTouchEnd}
             >
@@ -387,7 +387,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
                   alt={offer.title}
                   fill
                   sizes="(max-width: 640px) 240px, 300px"
-                  className="object-cover object-center transition-transform duration-500 group-hover:scale-[1.02]"
+                  className="object-contain object-center transition-transform duration-500 group-hover:scale-[1.02]"
                   priority={false}
                   loading="lazy"
                   fetchPriority="low"
