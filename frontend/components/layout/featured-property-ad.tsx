@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Minimize2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Minimize2, X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 
 const SESSION_DISMISS_KEY = "kr_featured_property_ad_dismissed";
@@ -11,17 +11,18 @@ const SESSION_DISMISS_KEY = "kr_featured_property_ad_dismissed";
 const APPEAR_DELAY_MS = 8_000;
 /** How long each promo stays visible before rotating. */
 const OFFER_ROTATE_MS = 9_000;
+/** Shared frame for every flyer so mobile height stays stable. */
+const OFFER_FRAME = "aspect-[4/5]";
+const SWIPE_THRESHOLD_PX = 40;
 
 type FeaturedOffer = {
   id: string;
   shortLabel: string;
   title: string;
   image: string;
-  imageWidth: number;
-  imageHeight: number;
   cta: string;
   whatsappMessage: string;
-  /** Optional listing page — image click prefers WhatsApp; used in the message. */
+  /** Optional listing page — included in the WhatsApp message when present. */
   listingUrl?: string;
 };
 
@@ -32,8 +33,6 @@ const FEATURED_OFFERS: FeaturedOffer[] = [
     title: "2 Bedroom Furnished House Share in Kibagabaga",
     image:
       "https://res.cloudinary.com/opgcvbbk/image/upload/f_auto,q_auto:eco,c_limit,w_600/460ce97e-5a6e-4a9f-bedd-6a3c6680a899_1.png",
-    imageWidth: 600,
-    imageHeight: 750,
     cta: "Ask About This Rental",
     listingUrl:
       "https://kigalirent.com/properties/fully-furnished-5-bedroom-house-for-rent-in-kibagabaga-kigali",
@@ -46,8 +45,6 @@ const FEATURED_OFFERS: FeaturedOffer[] = [
     title: "Lilac at DAMAC Hills, Dubai",
     image:
       "https://res.cloudinary.com/opgcvbbk/image/upload/f_auto,q_auto:eco,c_limit,w_600/Dubai_Apartment.png",
-    imageWidth: 600,
-    imageHeight: 900,
     cta: "Own Yours Today!!",
     whatsappMessage:
       "Hello, I saw your featured Dubai property advertisement for Lilac at DAMAC Hills. I am interested in learning more. Could you please share the current prices, available units, payment plans, and more details?",
@@ -109,10 +106,14 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
   const [bounce, setBounce] = useState(false);
   const [offerIndex, setOfferIndex] = useState(0);
   const [offerFade, setOfferFade] = useState(true);
+  const [rotateKey, setRotateKey] = useState(0);
   const timers = useRef<number[]>([]);
   const appearedOnce = useRef(false);
+  const touchStartX = useRef<number | null>(null);
+  const suppressClick = useRef(false);
 
   const phone = resolveWhatsApp(whatsapp);
+  const offerCount = FEATURED_OFFERS.length;
   const offer = FEATURED_OFFERS[offerIndex] ?? FEATURED_OFFERS[0];
   const href = useMemo(
     () => `https://wa.me/${phone}?text=${encodeURIComponent(offer.whatsappMessage)}`,
@@ -146,6 +147,29 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     },
     [clearTimers, startBounceAfterSettle],
   );
+
+  const goToOffer = useCallback(
+    (index: number) => {
+      if (offerCount < 1) return;
+      const next = ((index % offerCount) + offerCount) % offerCount;
+      if (next === offerIndex) return;
+      setOfferFade(false);
+      window.setTimeout(() => {
+        setOfferIndex(next);
+        setOfferFade(true);
+        setRotateKey((k) => k + 1);
+      }, 180);
+    },
+    [offerCount, offerIndex],
+  );
+
+  const goPrev = useCallback(() => {
+    goToOffer(offerIndex - 1);
+  }, [goToOffer, offerIndex]);
+
+  const goNext = useCallback(() => {
+    goToOffer(offerIndex + 1);
+  }, [goToOffer, offerIndex]);
 
   useEffect(() => {
     if (!allowed) {
@@ -187,20 +211,20 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     return () => clearTimers();
   }, [allowed, clearTimers, startBounceAfterSettle]);
 
-  // Rotate featured offers while the full card is open.
+  // Auto-rotate while the full card is open (resets after manual navigation).
   useEffect(() => {
-    if (!ready || mode !== "full" || FEATURED_OFFERS.length < 2) return;
+    if (!ready || mode !== "full" || offerCount < 2) return;
 
     const id = window.setInterval(() => {
       setOfferFade(false);
       window.setTimeout(() => {
-        setOfferIndex((i) => (i + 1) % FEATURED_OFFERS.length);
+        setOfferIndex((i) => (i + 1) % offerCount);
         setOfferFade(true);
-      }, 280);
+      }, 180);
     }, OFFER_ROTATE_MS);
 
     return () => window.clearInterval(id);
-  }, [ready, mode]);
+  }, [ready, mode, offerCount, rotateKey]);
 
   const minimize = useCallback(() => {
     settleInto("minimized");
@@ -216,14 +240,35 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     settleInto("launcher");
   }, [settleInto]);
 
-  const goToOffer = useCallback((index: number) => {
-    if (index === offerIndex) return;
-    setOfferFade(false);
-    window.setTimeout(() => {
-      setOfferIndex(index);
-      setOfferFade(true);
-    }, 200);
-  }, [offerIndex]);
+  const onTouchStart = useCallback((e: React.TouchEvent) => {
+    touchStartX.current = e.changedTouches[0]?.clientX ?? null;
+  }, []);
+
+  const onTouchEnd = useCallback(
+    (e: React.TouchEvent) => {
+      const start = touchStartX.current;
+      touchStartX.current = null;
+      if (start == null || offerCount < 2) return;
+      const end = e.changedTouches[0]?.clientX ?? start;
+      const delta = end - start;
+      if (Math.abs(delta) < SWIPE_THRESHOLD_PX) return;
+      suppressClick.current = true;
+      window.setTimeout(() => {
+        suppressClick.current = false;
+      }, 350);
+      if (delta < 0) goNext();
+      else goPrev();
+    },
+    [goNext, goPrev, offerCount],
+  );
+
+  const onImageClick = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (!suppressClick.current) return;
+      e.preventDefault();
+    },
+    [],
+  );
 
   if (!allowed || !ready) return null;
 
@@ -321,65 +366,106 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
             </div>
           </div>
 
+          <div className="relative mx-3">
+            <div
+              className={`relative overflow-hidden rounded-xl bg-navy-800/5 touch-pan-y ${OFFER_FRAME}`}
+              onTouchStart={onTouchStart}
+              onTouchEnd={onTouchEnd}
+            >
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onImageClick}
+                className={`group absolute inset-0 block cursor-pointer transition-opacity duration-300 ${
+                  offerFade ? "opacity-100" : "opacity-0"
+                }`}
+                aria-label={`${offer.title} — open WhatsApp enquiry`}
+              >
+                <Image
+                  src={offer.image}
+                  alt={offer.title}
+                  fill
+                  sizes="(max-width: 640px) 240px, 300px"
+                  className="object-cover object-center transition-transform duration-500 group-hover:scale-[1.02]"
+                  priority={false}
+                  loading="lazy"
+                  fetchPriority="low"
+                />
+              </a>
+
+              {offerCount > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    aria-label="Previous featured offer"
+                    className="absolute left-1.5 top-1/2 z-10 -translate-y-1/2
+                      inline-flex h-8 w-8 items-center justify-center rounded-full
+                      bg-white/90 text-navy-800 shadow-md border border-black/5
+                      hover:bg-white active:scale-95 transition cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" strokeWidth={2.5} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    aria-label="Next featured offer"
+                    className="absolute right-1.5 top-1/2 z-10 -translate-y-1/2
+                      inline-flex h-8 w-8 items-center justify-center rounded-full
+                      bg-white/90 text-navy-800 shadow-md border border-black/5
+                      hover:bg-white active:scale-95 transition cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" strokeWidth={2.5} />
+                  </button>
+                </>
+              ) : null}
+            </div>
+          </div>
+
           <div
-            className={`transition-opacity duration-300 ${offerFade ? "opacity-100" : "opacity-0"}`}
+            className={`px-3 pt-2.5 pb-3 transition-opacity duration-300 ${
+              offerFade ? "opacity-100" : "opacity-0"
+            }`}
           >
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="group block relative mx-3 overflow-hidden rounded-xl cursor-pointer"
-              aria-label={`${offer.title} — open WhatsApp enquiry`}
+              className="group flex w-full items-center justify-center gap-2 rounded-xl
+                bg-[#25D366] hover:bg-[#1ebe57] active:bg-[#1aa850]
+                text-white text-[12px] sm:text-[13px] font-bold tracking-wide
+                px-3 py-3 shadow-md shadow-[#25D366]/25
+                transition-all duration-200 cursor-pointer
+                hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#25D366]/35"
             >
-              <Image
-                src={offer.image}
-                alt={offer.title}
-                width={offer.imageWidth}
-                height={offer.imageHeight}
-                sizes="(max-width: 640px) 240px, 300px"
-                className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.015]"
-                priority={false}
-                loading="lazy"
-                fetchPriority="low"
-              />
+              <WhatsAppIcon className="w-[18px] h-[18px] shrink-0" />
+              <span>{offer.cta}</span>
             </a>
 
-            <div className="px-3 pt-2.5 pb-3">
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex w-full items-center justify-center gap-2 rounded-xl
-                  bg-[#25D366] hover:bg-[#1ebe57] active:bg-[#1aa850]
-                  text-white text-[12px] sm:text-[13px] font-bold tracking-wide
-                  px-3 py-3 shadow-md shadow-[#25D366]/25
-                  transition-all duration-200 cursor-pointer
-                  hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#25D366]/35"
+            {offerCount > 1 ? (
+              <div
+                className="mt-2.5 flex items-center justify-center gap-1.5"
+                role="tablist"
+                aria-label="Featured offers"
               >
-                <WhatsAppIcon className="w-[18px] h-[18px] shrink-0" />
-                <span>{offer.cta}</span>
-              </a>
-
-              {FEATURED_OFFERS.length > 1 ? (
-                <div className="mt-2.5 flex items-center justify-center gap-1.5" role="tablist" aria-label="Featured offers">
-                  {FEATURED_OFFERS.map((item, index) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={index === offerIndex}
-                      aria-label={item.shortLabel}
-                      onClick={() => goToOffer(index)}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                        index === offerIndex
-                          ? "w-5 bg-gold-500"
-                          : "w-1.5 bg-gray-300 hover:bg-gray-400 dark:bg-white/25"
-                      }`}
-                    />
-                  ))}
-                </div>
-              ) : null}
-            </div>
+                {FEATURED_OFFERS.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === offerIndex}
+                    aria-label={item.shortLabel}
+                    onClick={() => goToOffer(index)}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      index === offerIndex
+                        ? "w-5 bg-gold-500"
+                        : "w-1.5 bg-gray-300 hover:bg-gray-400 dark:bg-white/25"
+                    }`}
+                  />
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
