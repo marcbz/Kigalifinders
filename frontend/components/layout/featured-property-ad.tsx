@@ -27,6 +27,20 @@ type FeaturedOffer = {
 
 const FEATURED_OFFERS: FeaturedOffer[] = [
   {
+    id: "kibagabaga-2bed",
+    shortLabel: "Kibagabaga · 2 Bed",
+    title: "2 Bedroom Furnished House Share in Kibagabaga",
+    image:
+      "https://res.cloudinary.com/opgcvbbk/image/upload/f_auto,q_auto:eco,c_limit,w_600/460ce97e-5a6e-4a9f-bedd-6a3c6680a899_1.png",
+    imageWidth: 600,
+    imageHeight: 750,
+    cta: "Ask About This Rental",
+    listingUrl:
+      "https://kigalirent.com/properties/fully-furnished-5-bedroom-house-for-rent-in-kibagabaga-kigali",
+    whatsappMessage:
+      "Hello, I saw your featured offer for a 2-bedroom fully furnished portion of the house for rent in Kibagabaga at $800/month. I am interested. Could you please share availability, viewing times, and more details?\n\nListing: https://kigalirent.com/properties/fully-furnished-5-bedroom-house-for-rent-in-kibagabaga-kigali",
+  },
+  {
     id: "dubai-lilac",
     shortLabel: "Dubai · Lilac",
     title: "Lilac at DAMAC Hills, Dubai",
@@ -37,19 +51,6 @@ const FEATURED_OFFERS: FeaturedOffer[] = [
     cta: "Own Yours Today!!",
     whatsappMessage:
       "Hello, I saw your featured Dubai property advertisement for Lilac at DAMAC Hills. I am interested in learning more. Could you please share the current prices, available units, payment plans, and more details?",
-  },
-  {
-    id: "kibagabaga-2bed",
-    shortLabel: "Kibagabaga · 2 Bed",
-    title: "2 Bedroom Furnished House Share in Kibagabaga",
-    image: "/images/featured-ads/kibagabaga-2bed-flyer.jpg",
-    imageWidth: 768,
-    imageHeight: 1024,
-    cta: "Ask About This Rental",
-    listingUrl:
-      "https://kigalirent.com/properties/fully-furnished-5-bedroom-house-for-rent-in-kibagabaga-kigali",
-    whatsappMessage:
-      "Hello, I saw your featured offer for a 2-bedroom fully furnished portion of the house for rent in Kibagabaga at $800/month. I am interested. Could you please share availability, viewing times, and more details?\n\nListing: https://kigalirent.com/properties/fully-furnished-5-bedroom-house-for-rent-in-kibagabaga-kigali",
   },
 ];
 
