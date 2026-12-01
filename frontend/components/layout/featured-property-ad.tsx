@@ -6,17 +6,52 @@ import { usePathname } from "next/navigation";
 import { ChevronRight, Minimize2, X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 
-const SESSION_DISMISS_KEY = "kr_featured_dubai_ad_dismissed";
+const SESSION_DISMISS_KEY = "kr_featured_property_ad_dismissed";
 /** Delay so the hero can paint first; applies on homepage and browse pages. */
 const APPEAR_DELAY_MS = 8_000;
-/** Cloudinary transform: mobile-sized WebP/AVIF instead of the full 1024×1536 PNG. */
-const AD_IMAGE =
-  "https://res.cloudinary.com/opgcvbbk/image/upload/f_auto,q_auto:eco,c_limit,w_600/Dubai_Apartment.png";
-const AD_IMAGE_WIDTH = 600;
-const AD_IMAGE_HEIGHT = 900;
-const AD_TITLE = "Lilac at DAMAC Hills";
-const WHATSAPP_MESSAGE =
-  "Hello, I saw your featured Dubai property advertisement for Lilac at DAMAC Hills. I am interested in learning more. Could you please share the current prices, available units, payment plans, and more details?";
+/** How long each promo stays visible before rotating. */
+const OFFER_ROTATE_MS = 9_000;
+
+type FeaturedOffer = {
+  id: string;
+  shortLabel: string;
+  title: string;
+  image: string;
+  imageWidth: number;
+  imageHeight: number;
+  cta: string;
+  whatsappMessage: string;
+  /** Optional listing page — image click prefers WhatsApp; used in the message. */
+  listingUrl?: string;
+};
+
+const FEATURED_OFFERS: FeaturedOffer[] = [
+  {
+    id: "dubai-lilac",
+    shortLabel: "Dubai · Lilac",
+    title: "Lilac at DAMAC Hills, Dubai",
+    image:
+      "https://res.cloudinary.com/opgcvbbk/image/upload/f_auto,q_auto:eco,c_limit,w_600/Dubai_Apartment.png",
+    imageWidth: 600,
+    imageHeight: 900,
+    cta: "Own Yours Today!!",
+    whatsappMessage:
+      "Hello, I saw your featured Dubai property advertisement for Lilac at DAMAC Hills. I am interested in learning more. Could you please share the current prices, available units, payment plans, and more details?",
+  },
+  {
+    id: "kibagabaga-2bed",
+    shortLabel: "Kibagabaga · 2 Bed",
+    title: "2 Bedroom Furnished House Share in Kibagabaga",
+    image: "/images/featured-ads/kibagabaga-2bed-flyer.jpg",
+    imageWidth: 768,
+    imageHeight: 1024,
+    cta: "Ask About This Rental",
+    listingUrl:
+      "https://kigalirent.com/properties/fully-furnished-5-bedroom-house-for-rent-in-kibagabaga-kigali",
+    whatsappMessage:
+      "Hello, I saw your featured offer for a 2-bedroom fully furnished portion of the house for rent in Kibagabaga at $800/month. I am interested. Could you please share availability, viewing times, and more details?\n\nListing: https://kigalirent.com/properties/fully-furnished-5-bedroom-house-for-rent-in-kibagabaga-kigali",
+  },
+];
 
 /** Digits-only site WhatsApp; falls back to the configured public number. */
 function resolveWhatsApp(value?: string) {
@@ -71,13 +106,16 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
   const [entered, setEntered] = useState(false);
   /** Bounce only after settle — avoids a frantic restart on minimize/close. */
   const [bounce, setBounce] = useState(false);
+  const [offerIndex, setOfferIndex] = useState(0);
+  const [offerFade, setOfferFade] = useState(true);
   const timers = useRef<number[]>([]);
   const appearedOnce = useRef(false);
 
   const phone = resolveWhatsApp(whatsapp);
+  const offer = FEATURED_OFFERS[offerIndex] ?? FEATURED_OFFERS[0];
   const href = useMemo(
-    () => `https://wa.me/${phone}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`,
-    [phone],
+    () => `https://wa.me/${phone}?text=${encodeURIComponent(offer.whatsappMessage)}`,
+    [phone, offer.whatsappMessage],
   );
 
   const clearTimers = useCallback(() => {
@@ -131,7 +169,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
       return () => clearTimers();
     }
 
-    // First visit: wait ~4s before the flyer appears.
+    // First visit: wait before the flyer appears.
     setReady(false);
     setEntered(false);
     setBounce(false);
@@ -148,6 +186,21 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     return () => clearTimers();
   }, [allowed, clearTimers, startBounceAfterSettle]);
 
+  // Rotate featured offers while the full card is open.
+  useEffect(() => {
+    if (!ready || mode !== "full" || FEATURED_OFFERS.length < 2) return;
+
+    const id = window.setInterval(() => {
+      setOfferFade(false);
+      window.setTimeout(() => {
+        setOfferIndex((i) => (i + 1) % FEATURED_OFFERS.length);
+        setOfferFade(true);
+      }, 280);
+    }, OFFER_ROTATE_MS);
+
+    return () => window.clearInterval(id);
+  }, [ready, mode]);
+
   const minimize = useCallback(() => {
     settleInto("minimized");
   }, [settleInto]);
@@ -162,6 +215,15 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     settleInto("launcher");
   }, [settleInto]);
 
+  const goToOffer = useCallback((index: number) => {
+    if (index === offerIndex) return;
+    setOfferFade(false);
+    window.setTimeout(() => {
+      setOfferIndex(index);
+      setOfferFade(true);
+    }, 200);
+  }, [offerIndex]);
+
   if (!allowed || !ready) return null;
 
   const bounceCls = bounce
@@ -175,7 +237,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
       <button
         type="button"
         onClick={expand}
-        aria-label="Reopen featured Dubai property advertisement"
+        aria-label="Reopen featured property advertisement"
         className={`fixed z-[55] right-3 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
           ${bounceCls}
           inline-flex items-center gap-1.5 rounded-l-xl rounded-r-md
@@ -197,7 +259,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
       <button
         type="button"
         onClick={expand}
-        aria-label="Expand featured Dubai property advertisement"
+        aria-label="Expand featured property advertisement"
         className={`fixed z-[55] right-0 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
           ${bounceCls}
           flex flex-col items-center gap-2 rounded-l-xl
@@ -207,7 +269,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
           ${entered ? "opacity-100" : "opacity-0"}`}
       >
         <span className="text-[10px] font-bold tracking-[0.18em] uppercase text-navy-800 dark:text-gold-400 [writing-mode:vertical-rl] rotate-180">
-          Dubai · Lilac
+          {offer.shortLabel}
         </span>
         <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#25D366] text-white">
           <WhatsAppIcon className="w-4 h-4" />
@@ -258,41 +320,65 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
             </div>
           </div>
 
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group block relative mx-3 overflow-hidden rounded-xl cursor-pointer"
-            aria-label={`${AD_TITLE} — open WhatsApp enquiry`}
+          <div
+            className={`transition-opacity duration-300 ${offerFade ? "opacity-100" : "opacity-0"}`}
           >
-            <Image
-              src={AD_IMAGE}
-              alt={`${AD_TITLE}, Dubai — properties starting from $200,000`}
-              width={AD_IMAGE_WIDTH}
-              height={AD_IMAGE_HEIGHT}
-              sizes="(max-width: 640px) 240px, 300px"
-              className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.015]"
-              priority={false}
-              loading="lazy"
-              fetchPriority="low"
-            />
-          </a>
-
-          <div className="p-3 pt-2.5 shrink-0">
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex w-full items-center justify-center gap-2 rounded-xl
-                bg-[#25D366] hover:bg-[#1ebe57] active:bg-[#1aa850]
-                text-white text-[12px] sm:text-[13px] font-bold tracking-wide
-                px-3 py-3 shadow-md shadow-[#25D366]/25
-                transition-all duration-200 cursor-pointer
-                hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#25D366]/35"
+              className="group block relative mx-3 overflow-hidden rounded-xl cursor-pointer"
+              aria-label={`${offer.title} — open WhatsApp enquiry`}
             >
-              <WhatsAppIcon className="w-[18px] h-[18px] shrink-0" />
-              <span>Own Yours Today!!</span>
+              <Image
+                src={offer.image}
+                alt={offer.title}
+                width={offer.imageWidth}
+                height={offer.imageHeight}
+                sizes="(max-width: 640px) 240px, 300px"
+                className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.015]"
+                priority={false}
+                loading="lazy"
+                fetchPriority="low"
+              />
             </a>
+
+            <div className="px-3 pt-2.5 pb-3">
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex w-full items-center justify-center gap-2 rounded-xl
+                  bg-[#25D366] hover:bg-[#1ebe57] active:bg-[#1aa850]
+                  text-white text-[12px] sm:text-[13px] font-bold tracking-wide
+                  px-3 py-3 shadow-md shadow-[#25D366]/25
+                  transition-all duration-200 cursor-pointer
+                  hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#25D366]/35"
+              >
+                <WhatsAppIcon className="w-[18px] h-[18px] shrink-0" />
+                <span>{offer.cta}</span>
+              </a>
+
+              {FEATURED_OFFERS.length > 1 ? (
+                <div className="mt-2.5 flex items-center justify-center gap-1.5" role="tablist" aria-label="Featured offers">
+                  {FEATURED_OFFERS.map((item, index) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={index === offerIndex}
+                      aria-label={item.shortLabel}
+                      onClick={() => goToOffer(index)}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        index === offerIndex
+                          ? "w-5 bg-gold-500"
+                          : "w-1.5 bg-gray-300 hover:bg-gray-400 dark:bg-white/25"
+                      }`}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
