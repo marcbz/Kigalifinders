@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, Minimize2 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 
-/** Delay so the hero can paint first; applies on homepage and browse pages. */
+/** Delay so the page can paint first; applies on property browse pages. */
 const APPEAR_DELAY_MS = 8_000;
 /** How long each promo stays visible before rotating. */
 const OFFER_ROTATE_MS = 9_000;
@@ -60,12 +60,11 @@ function resolveWhatsApp(value?: string) {
 }
 
 /**
- * Show on the homepage and pages whose primary purpose is browsing properties.
- * Hide on About, Contact, Blog, Research, Admin, legal, booking, etc.
+ * Show on property browse pages only (not the homepage).
+ * Hide on Home, About, Contact, Blog, Research, Admin, legal, booking, etc.
  */
 export function isPropertyBrowsePath(pathname: string | null): boolean {
   if (!pathname) return false;
-  if (pathname === "/") return true;
   if (pathname === "/properties" || pathname.startsWith("/properties/")) return true;
   if (pathname === "/rentals" || pathname.startsWith("/rentals/")) return true;
   if (pathname === "/area" || pathname.startsWith("/area/")) return true;
