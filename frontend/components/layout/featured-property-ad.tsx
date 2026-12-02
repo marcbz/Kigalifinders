@@ -279,27 +279,33 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
 
   if (mode === "minimized") {
     return (
-      <button
-        type="button"
-        onClick={expand}
-        aria-label="Expand featured deals"
+      // Outer keeps fixed position; inner owns bounce transform so desktop
+      // centering (translateY -50%) is never overwritten by the shake keyframes.
+      <div
         className={`fixed z-[55] right-0 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
-          ${tabBounce ? "featured-ad-bounce-tab" : ""}
-          flex flex-col items-center gap-1.5 rounded-l-lg
-          bg-navy-800 text-white
-          border border-gold-500/35 border-r-0
-          shadow-md shadow-navy-800/20 px-1.5 py-2.5
-          hover:bg-navy-700 hover:border-gold-500/60
-          transition-opacity duration-300 cursor-pointer
+          transition-opacity duration-300
           ${entered ? "opacity-100" : "opacity-0"}`}
       >
-        <span className="text-[9px] font-bold tracking-[0.18em] uppercase text-gold-400 [writing-mode:vertical-rl] rotate-180 leading-none">
-          Featured Deals
-        </span>
-        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#25D366] text-white">
-          <WhatsAppIcon className="w-3.5 h-3.5" />
-        </span>
-      </button>
+        <button
+          type="button"
+          onClick={expand}
+          aria-label="Expand featured deals"
+          className={`${tabBounce ? "featured-ad-bounce-tab" : ""}
+            flex flex-col items-center gap-1.5 rounded-l-lg
+            bg-navy-800 text-white
+            border border-gold-500/35 border-r-0
+            shadow-md shadow-navy-800/20 px-1.5 py-2.5
+            hover:bg-navy-700 hover:border-gold-500/60
+            cursor-pointer`}
+        >
+          <span className="text-[9px] font-bold tracking-[0.18em] uppercase text-gold-400 [writing-mode:vertical-rl] rotate-180 leading-none">
+            Featured Deals
+          </span>
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#25D366] text-white">
+            <WhatsAppIcon className="w-3.5 h-3.5" />
+          </span>
+        </button>
+      </div>
     );
   }
 
