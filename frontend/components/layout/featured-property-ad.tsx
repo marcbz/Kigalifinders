@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, Minimize2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Minimize2 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 
-const SESSION_DISMISS_KEY = "kr_featured_property_ad_dismissed";
 /** Delay so the hero can paint first; applies on homepage and browse pages. */
 const APPEAR_DELAY_MS = 8_000;
 /** How long each promo stays visible before rotating. */
@@ -70,23 +69,7 @@ export function isPropertyBrowsePath(pathname: string | null): boolean {
   return false;
 }
 
-function readDismissed(): boolean {
-  try {
-    return sessionStorage.getItem(SESSION_DISMISS_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeDismissed() {
-  try {
-    sessionStorage.setItem(SESSION_DISMISS_KEY, "1");
-  } catch {
-    /* private mode / quota */
-  }
-}
-
-type AdMode = "full" | "minimized" | "closed";
+type AdMode = "full" | "minimized";
 
 export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
   const pathname = usePathname();
@@ -129,13 +112,8 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
       setEntered(false);
       const t1 = window.setTimeout(() => {
         setMode(next);
-        if (next === "closed") {
-          setReady(false);
-          return;
-        }
         const t2 = window.setTimeout(() => {
           setEntered(true);
-          // Bounce only when the full flyer is showing.
           if (next === "full") startBounceAfterSettle();
         }, 50);
         timers.current.push(t2);
@@ -177,20 +155,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
       return;
     }
 
-    // X close — stay fully hidden for the rest of this browser session.
-    if (readDismissed()) {
-      setMode("closed");
-      setReady(false);
-      setEntered(false);
-      setBounce(false);
-      appearedOnce.current = true;
-      clearTimers();
-      return;
-    }
-
-    // Already shown once this session — restore immediately when returning to property pages.
     if (appearedOnce.current) {
-      if (mode === "closed") return;
       setReady(true);
       setBounce(false);
       const t1 = window.setTimeout(() => {
@@ -201,12 +166,10 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
       return () => clearTimers();
     }
 
-    // First visit: wait before the flyer appears.
     setReady(false);
     setEntered(false);
     setBounce(false);
     const delay = window.setTimeout(() => {
-      if (readDismissed()) return;
       appearedOnce.current = true;
       setMode("full");
       setReady(true);
@@ -219,13 +182,12 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     timers.current.push(delay);
 
     return () => clearTimers();
-    // `mode` intentionally omitted: this effect only gates appear / dismissed on path changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed, clearTimers, startBounceAfterSettle]);
 
-  // Auto-rotate while the full card is open (resets after manual navigation).
+  // Keep rotating offers on both full and minimized (no bounce when minimized).
   useEffect(() => {
-    if (!ready || mode !== "full" || offerCount < 2) return;
+    if (!ready || (mode !== "full" && mode !== "minimized") || offerCount < 2) return;
 
     const id = window.setInterval(() => {
       setOfferFade(false);
@@ -244,12 +206,6 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
 
   const expand = useCallback(() => {
     settleInto("full");
-  }, [settleInto]);
-
-  /** X — hide completely for this session (no launcher tab). */
-  const dismiss = useCallback(() => {
-    writeDismissed();
-    settleInto("closed");
   }, [settleInto]);
 
   const onTouchStart = useCallback((e: React.TouchEvent) => {
@@ -282,31 +238,58 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     [],
   );
 
-  if (!allowed || !ready || mode === "closed") return null;
+  if (!allowed || !ready) return null;
 
-  /** Bounce only on the expanded flyer — minimized tab stays still. */
   const bounceCls = bounce && mode === "full" ? "featured-ad-bounce" : "";
 
   if (mode === "minimized") {
     return (
-      <button
-        type="button"
-        onClick={expand}
-        aria-label="Expand featured property advertisement"
-        className={`fixed z-[55] right-0 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
-          flex flex-col items-center gap-2 rounded-l-xl
-          bg-white dark:bg-card border border-r-0 border-gray-200 dark:border-border
-          shadow-xl shadow-navy-800/15 px-2.5 py-3
-          hover:bg-cream dark:hover:bg-navy-800/40 transition-opacity duration-300 cursor-pointer
+      <div
+        className={`fixed z-[55] right-2 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
+          transition-opacity duration-300
           ${entered ? "opacity-100" : "opacity-0"}`}
       >
-        <span className="text-[10px] font-bold tracking-[0.18em] uppercase text-navy-800 dark:text-gold-400 [writing-mode:vertical-rl] rotate-180">
-          {offer.shortLabel}
-        </span>
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#25D366] text-white">
-          <WhatsAppIcon className="w-4 h-4" />
-        </span>
-      </button>
+        <div className="flex flex-col items-stretch gap-1 rounded-l-lg rounded-r-md
+          bg-white/95 dark:bg-card/95 backdrop-blur-sm
+          border border-gray-200/80 dark:border-border border-r-0
+          shadow-md shadow-navy-800/10 pl-1.5 pr-1 py-1.5 max-w-[7.5rem]">
+          <button
+            type="button"
+            onClick={expand}
+            aria-label={`Expand featured offer: ${offer.shortLabel}`}
+            className="flex items-center gap-1.5 rounded-md px-1 py-1
+              hover:bg-cream dark:hover:bg-white/5 transition-colors cursor-pointer text-left"
+          >
+            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white">
+              <WhatsAppIcon className="w-3.5 h-3.5" />
+            </span>
+            <span
+              className={`min-w-0 transition-opacity duration-300 ${
+                offerFade ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              <span className="block text-[8px] font-semibold uppercase tracking-wide text-gold-600 leading-tight truncate">
+                Featured
+              </span>
+              <span className="block text-[10px] font-bold text-navy-800 dark:text-white leading-snug truncate">
+                {offer.shortLabel}
+              </span>
+            </span>
+          </button>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`block rounded-md bg-[#25D366] hover:bg-[#1ebe57] text-white
+              text-[9px] font-bold leading-tight text-center px-1.5 py-1.5
+              transition-all cursor-pointer
+              ${offerFade ? "opacity-100" : "opacity-0"}`}
+            aria-label={offer.cta}
+          >
+            {offer.cta}
+          </a>
+        </div>
+      </div>
     );
   }
 
@@ -326,30 +309,17 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
             <span className="text-[10px] font-bold tracking-[0.16em] uppercase text-gold-600">
               Featured Property
             </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={minimize}
-                aria-label="Minimize advertisement"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full
-                  text-gray-500 hover:text-navy-800 hover:bg-gray-100
-                  dark:hover:text-white dark:hover:bg-white/10
-                  transition-colors cursor-pointer"
-              >
-                <Minimize2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={dismiss}
-                aria-label="Close advertisement"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full
-                  text-gray-500 hover:text-navy-800 hover:bg-gray-100
-                  dark:hover:text-white dark:hover:bg-white/10
-                  transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={minimize}
+              aria-label="Minimize advertisement"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full
+                text-gray-500 hover:text-navy-800 hover:bg-gray-100
+                dark:hover:text-white dark:hover:bg-white/10
+                transition-colors cursor-pointer"
+            >
+              <Minimize2 className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           <div className="relative mx-3">
