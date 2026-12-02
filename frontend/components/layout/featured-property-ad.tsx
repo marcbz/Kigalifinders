@@ -10,6 +10,9 @@ import { WhatsAppIcon } from "@/components/icons/whatsapp-icon";
 const APPEAR_DELAY_MS = 8_000;
 /** How long each promo stays visible before rotating. */
 const OFFER_ROTATE_MS = 9_000;
+/** Minimized tab: shake for 2s, rest 90s (1.5 min), then repeat. */
+const MINIMIZED_BOUNCE_MS = 2_000;
+const MINIMIZED_REST_MS = 90_000;
 /** Shared frame for every flyer so mobile height stays stable. */
 const OFFER_FRAME = "aspect-[4/5]";
 const SWIPE_THRESHOLD_PX = 40;
@@ -77,8 +80,10 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
   const [mode, setMode] = useState<AdMode>("full");
   const [ready, setReady] = useState(false);
   const [entered, setEntered] = useState(false);
-  /** Bounce only on the full card after settle — never while minimized. */
+  /** Bounce only on the full card after settle. */
   const [bounce, setBounce] = useState(false);
+  /** Brief shake bursts while minimized (2s on / 90s off). */
+  const [tabBounce, setTabBounce] = useState(false);
   const [offerIndex, setOfferIndex] = useState(0);
   const [offerFade, setOfferFade] = useState(true);
   const [rotateKey, setRotateKey] = useState(0);
@@ -185,9 +190,9 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed, clearTimers, startBounceAfterSettle]);
 
-  // Keep rotating offers on both full and minimized (no bounce when minimized).
+  // Rotate offers while the full flyer is open (minimized tab stays a single CTA).
   useEffect(() => {
-    if (!ready || (mode !== "full" && mode !== "minimized") || offerCount < 2) return;
+    if (!ready || mode !== "full" || offerCount < 2) return;
 
     const id = window.setInterval(() => {
       setOfferFade(false);
@@ -199,6 +204,37 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
 
     return () => window.clearInterval(id);
   }, [ready, mode, offerCount, rotateKey]);
+
+  // Minimized: bounce 2s, rest 90s, repeat.
+  useEffect(() => {
+    if (!ready || mode !== "minimized") {
+      setTabBounce(false);
+      return;
+    }
+
+    let cancelled = false;
+    let timeoutId = 0;
+
+    const loop = (phase: "bounce" | "rest") => {
+      if (cancelled) return;
+      if (phase === "bounce") {
+        setTabBounce(true);
+        timeoutId = window.setTimeout(() => loop("rest"), MINIMIZED_BOUNCE_MS);
+      } else {
+        setTabBounce(false);
+        timeoutId = window.setTimeout(() => loop("bounce"), MINIMIZED_REST_MS);
+      }
+    };
+
+    // Start with a short attention burst after minimize.
+    loop("bounce");
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+      setTabBounce(false);
+    };
+  }, [ready, mode]);
 
   const minimize = useCallback(() => {
     settleInto("minimized");
@@ -244,52 +280,27 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
 
   if (mode === "minimized") {
     return (
-      <div
-        className={`fixed z-[55] right-2 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
-          transition-opacity duration-300
+      <button
+        type="button"
+        onClick={expand}
+        aria-label="Expand featured deals"
+        className={`fixed z-[55] right-0 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
+          ${tabBounce ? "featured-ad-bounce-tab" : ""}
+          flex flex-col items-center gap-1.5 rounded-l-lg
+          bg-navy-800 text-white
+          border border-gold-500/35 border-r-0
+          shadow-md shadow-navy-800/20 px-1.5 py-2.5
+          hover:bg-navy-700 hover:border-gold-500/60
+          transition-opacity duration-300 cursor-pointer
           ${entered ? "opacity-100" : "opacity-0"}`}
       >
-        <div className="flex flex-col items-stretch gap-1 rounded-l-lg rounded-r-md
-          bg-white/95 dark:bg-card/95 backdrop-blur-sm
-          border border-gray-200/80 dark:border-border border-r-0
-          shadow-md shadow-navy-800/10 pl-1.5 pr-1 py-1.5 max-w-[7.5rem]">
-          <button
-            type="button"
-            onClick={expand}
-            aria-label={`Expand featured offer: ${offer.shortLabel}`}
-            className="flex items-center gap-1.5 rounded-md px-1 py-1
-              hover:bg-cream dark:hover:bg-white/5 transition-colors cursor-pointer text-left"
-          >
-            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white">
-              <WhatsAppIcon className="w-3.5 h-3.5" />
-            </span>
-            <span
-              className={`min-w-0 transition-opacity duration-300 ${
-                offerFade ? "opacity-100" : "opacity-0"
-              }`}
-            >
-              <span className="block text-[8px] font-semibold uppercase tracking-wide text-gold-600 leading-tight truncate">
-                Featured
-              </span>
-              <span className="block text-[10px] font-bold text-navy-800 dark:text-white leading-snug truncate">
-                {offer.shortLabel}
-              </span>
-            </span>
-          </button>
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`block rounded-md bg-[#25D366] hover:bg-[#1ebe57] text-white
-              text-[9px] font-bold leading-tight text-center px-1.5 py-1.5
-              transition-all cursor-pointer
-              ${offerFade ? "opacity-100" : "opacity-0"}`}
-            aria-label={offer.cta}
-          >
-            {offer.cta}
-          </a>
-        </div>
-      </div>
+        <span className="text-[9px] font-bold tracking-[0.18em] uppercase text-gold-400 [writing-mode:vertical-rl] rotate-180 leading-none">
+          Featured Deals
+        </span>
+        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#25D366] text-white">
+          <WhatsAppIcon className="w-3.5 h-3.5" />
+        </span>
+      </button>
     );
   }
 

@@ -108,9 +108,9 @@
     will-change: transform;
   }
 
-  /* Minimized / launcher tab: 2 short nudges, then quiet until the next cycle. */
+  /* Minimized tab: short active burst (toggled on for ~2s by JS). */
   .featured-ad-bounce-tab {
-    animation: featured-ad-bounce-tab 10s ease-in-out infinite;
+    animation: featured-ad-bounce-tab 0.45s ease-in-out infinite;
     will-change: transform;
   }
 
@@ -139,19 +139,11 @@
 
   @keyframes featured-ad-bounce-tab {
     0%,
-    10%,
     100% {
       transform: translateY(0);
     }
-    5% {
+    50% {
       transform: translateY(-4px);
-    }
-    15%,
-    25% {
-      transform: translateY(0);
-    }
-    20% {
-      transform: translateY(-3px);
     }
   }
 
