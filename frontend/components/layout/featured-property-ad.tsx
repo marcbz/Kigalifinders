@@ -86,15 +86,7 @@ function writeDismissed() {
   }
 }
 
-function clearDismissed() {
-  try {
-    sessionStorage.removeItem(SESSION_DISMISS_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
-type AdMode = "full" | "minimized" | "launcher";
+type AdMode = "full" | "minimized" | "closed";
 
 export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
   const pathname = usePathname();
@@ -102,7 +94,7 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
   const [mode, setMode] = useState<AdMode>("full");
   const [ready, setReady] = useState(false);
   const [entered, setEntered] = useState(false);
-  /** Bounce only after settle — avoids a frantic restart on minimize/close. */
+  /** Bounce only on the full card after settle — never while minimized. */
   const [bounce, setBounce] = useState(false);
   const [offerIndex, setOfferIndex] = useState(0);
   const [offerFade, setOfferFade] = useState(true);
@@ -137,9 +129,14 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
       setEntered(false);
       const t1 = window.setTimeout(() => {
         setMode(next);
+        if (next === "closed") {
+          setReady(false);
+          return;
+        }
         const t2 = window.setTimeout(() => {
           setEntered(true);
-          startBounceAfterSettle();
+          // Bounce only when the full flyer is showing.
+          if (next === "full") startBounceAfterSettle();
         }, 50);
         timers.current.push(t2);
       }, 220);
@@ -180,17 +177,27 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
       return;
     }
 
-    const dismissed = readDismissed();
-    const initialMode: AdMode = dismissed ? "launcher" : "full";
+    // X close — stay fully hidden for the rest of this browser session.
+    if (readDismissed()) {
+      setMode("closed");
+      setReady(false);
+      setEntered(false);
+      setBounce(false);
+      appearedOnce.current = true;
+      clearTimers();
+      return;
+    }
 
     // Already shown once this session — restore immediately when returning to property pages.
     if (appearedOnce.current) {
-      setMode(initialMode);
+      if (mode === "closed") return;
       setReady(true);
       setBounce(false);
-      const t1 = window.setTimeout(() => setEntered(true), 40);
+      const t1 = window.setTimeout(() => {
+        setEntered(true);
+        if (mode === "full") startBounceAfterSettle();
+      }, 40);
       timers.current.push(t1);
-      startBounceAfterSettle();
       return () => clearTimers();
     }
 
@@ -199,16 +206,21 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     setEntered(false);
     setBounce(false);
     const delay = window.setTimeout(() => {
+      if (readDismissed()) return;
       appearedOnce.current = true;
-      setMode(initialMode);
+      setMode("full");
       setReady(true);
-      const t1 = window.setTimeout(() => setEntered(true), 40);
+      const t1 = window.setTimeout(() => {
+        setEntered(true);
+        startBounceAfterSettle();
+      }, 40);
       timers.current.push(t1);
-      startBounceAfterSettle();
     }, APPEAR_DELAY_MS);
     timers.current.push(delay);
 
     return () => clearTimers();
+    // `mode` intentionally omitted: this effect only gates appear / dismissed on path changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed, clearTimers, startBounceAfterSettle]);
 
   // Auto-rotate while the full card is open (resets after manual navigation).
@@ -231,13 +243,13 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
   }, [settleInto]);
 
   const expand = useCallback(() => {
-    clearDismissed();
     settleInto("full");
   }, [settleInto]);
 
+  /** X — hide completely for this session (no launcher tab). */
   const dismiss = useCallback(() => {
     writeDismissed();
-    settleInto("launcher");
+    settleInto("closed");
   }, [settleInto]);
 
   const onTouchStart = useCallback((e: React.TouchEvent) => {
@@ -270,35 +282,10 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
     [],
   );
 
-  if (!allowed || !ready) return null;
+  if (!allowed || !ready || mode === "closed") return null;
 
-  const bounceCls = bounce
-    ? mode === "full"
-      ? "featured-ad-bounce"
-      : "featured-ad-bounce-tab"
-    : "";
-
-  if (mode === "launcher") {
-    return (
-      <button
-        type="button"
-        onClick={expand}
-        aria-label="Reopen featured property advertisement"
-        className={`fixed z-[55] right-3 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
-          ${bounceCls}
-          inline-flex items-center gap-1.5 rounded-l-xl rounded-r-md
-          bg-navy-800 text-white shadow-lg shadow-navy-800/25
-          border border-gold-500/40 pl-2.5 pr-3 py-2.5
-          hover:bg-navy-700 hover:border-gold-500/70 transition-opacity duration-300 cursor-pointer
-          ${entered ? "opacity-100" : "opacity-0"}`}
-      >
-        <ChevronRight className="w-3.5 h-3.5 rotate-180 text-gold-400" />
-        <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-gold-400">
-          Featured
-        </span>
-      </button>
-    );
-  }
+  /** Bounce only on the expanded flyer — minimized tab stays still. */
+  const bounceCls = bounce && mode === "full" ? "featured-ad-bounce" : "";
 
   if (mode === "minimized") {
     return (
@@ -307,7 +294,6 @@ export function FeaturedPropertyAd({ whatsapp }: { whatsapp?: string }) {
         onClick={expand}
         aria-label="Expand featured property advertisement"
         className={`fixed z-[55] right-0 bottom-[11.5rem] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2
-          ${bounceCls}
           flex flex-col items-center gap-2 rounded-l-xl
           bg-white dark:bg-card border border-r-0 border-gray-200 dark:border-border
           shadow-xl shadow-navy-800/15 px-2.5 py-3
