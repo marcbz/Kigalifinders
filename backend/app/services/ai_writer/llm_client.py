@@ -23,10 +23,19 @@ JSON_BLOCK_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
 
 Provider = Literal["gemini", "groq", "anthropic"]
 
-# Keep this short — each model + retry multiplies wait time toward the browser timeout.
+# Prefer lite/fast models first — gemini-3.8-flash "thinks" by default and often
+# burns the whole request budget before returning JSON (timeouts / truncated output).
 GEMINI_MODEL_FALLBACKS = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.6-flash",
     "gemini-3.8-flash",
-    "gemini-2.5-flash",
+)
+
+# Free Groq production models (llama-3.3-70b is enterprise-only now).
+GROQ_MODEL_FALLBACKS = (
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
 )
 
 
@@ -77,11 +86,11 @@ def resolve_provider() -> Provider | None:
         return "groq" if _groq_key() else None
     if forced == "anthropic":
         return "anthropic" if _anthropic_key() else None
-    # auto: prefer free Gemini, then Groq, then Anthropic
-    if _gemini_key():
-        return "gemini"
+    # auto: prefer Groq (fast/reliable free tier), then Gemini, then Anthropic
     if _groq_key():
         return "groq"
+    if _gemini_key():
+        return "gemini"
     if _anthropic_key():
         return "anthropic"
     return None
@@ -180,20 +189,24 @@ def _gemini_models_to_try() -> list[str]:
     return ordered
 
 
+def _gemini_generation_config(model: str, max_tokens: int) -> dict[str, Any]:
+    cfg: dict[str, Any] = {
+        "temperature": 0.7,
+        "maxOutputTokens": max_tokens,
+        "responseMimeType": "application/json",
+    }
+    # Gemini 3+ thinks by default; keep it low so listing JSON finishes in time.
+    # Lite models may ignore this; invalid configs are handled by falling through models.
+    if "lite" not in model:
+        cfg["thinkingConfig"] = {"thinkingLevel": "LOW"}
+    return cfg
+
+
 async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict[str, Any], ModelUsage]:
     key = _gemini_key()
     if not key:
         raise LLMError("GEMINI_API_KEY is not set.")
     timeout = float(settings.AI_WRITER_TIMEOUT_SECONDS or 90)
-    payload = {
-        "systemInstruction": {"parts": [{"text": system}]},
-        "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "generationConfig": {
-            "temperature": 0.7,
-            "maxOutputTokens": max_tokens,
-            "responseMimeType": "application/json",
-        },
-    }
 
     last_err = ""
     async with httpx.AsyncClient(timeout=timeout) as client:
@@ -202,9 +215,24 @@ async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict
                 f"https://generativelanguage.googleapis.com/v1beta/models/"
                 f"{model}:generateContent?key={key}"
             )
+            payload = {
+                "systemInstruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": user}]}],
+                "generationConfig": _gemini_generation_config(model, max_tokens),
+            }
             # At most 2 tries per model (busy Gemini + browser timeout)
             for attempt in range(2):
-                resp = await client.post(url, json=payload)
+                try:
+                    resp = await client.post(url, json=payload)
+                except httpx.TimeoutException:
+                    last_err = f"timeout after {timeout:.0f}s on {model}"
+                    logger.warning("Gemini %s timed out", model)
+                    break
+                except httpx.HTTPError as http_exc:
+                    last_err = str(http_exc)[:200]
+                    logger.warning("Gemini %s HTTP error: %s", model, http_exc)
+                    break
+
                 if resp.status_code in (429, 503):
                     last_err = resp.text[:200]
                     wait = 1.0 * (attempt + 1)
@@ -222,8 +250,13 @@ async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict
                     logger.warning("Gemini model unavailable %s — trying next", model)
                     break  # next model
                 if resp.status_code >= 400:
-                    logger.error("Gemini error %s: %s", resp.status_code, resp.text[:500])
-                    raise LLMError(f"Gemini API error {resp.status_code}: {resp.text[:200]}")
+                    # Bad thinkingConfig / model quirk — try next model instead of hard-fail
+                    err_body = resp.text[:300]
+                    logger.error("Gemini error %s: %s", resp.status_code, err_body)
+                    last_err = f"{resp.status_code}: {err_body}"
+                    if resp.status_code == 400:
+                        break
+                    raise LLMError(f"Gemini API error {resp.status_code}: {err_body[:200]}")
 
                 body = resp.json()
                 parts: list[str] = []
@@ -232,6 +265,9 @@ async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict
                     finish_reason = cand.get("finishReason") or finish_reason
                     content = cand.get("content") or {}
                     for part in content.get("parts") or []:
+                        # Skip thought parts — only keep visible JSON text
+                        if part.get("thought"):
+                            continue
                         if isinstance(part.get("text"), str):
                             parts.append(part["text"])
                 text = "\n".join(parts)
@@ -277,57 +313,90 @@ async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict
                 continue
 
     raise LLMError(
-        "Gemini is temporarily busy (high demand). Wait ~30 seconds and try again, "
-        "or add a free GROQ_API_KEY from https://console.groq.com as a backup. "
+        "Gemini is temporarily busy or too slow. Wait ~30 seconds and try again, "
+        "or add a free GROQ_API_KEY from https://console.groq.com (recommended backup). "
         f"Last error: {last_err[:160]}"
     )
+
+
+def _groq_models_to_try() -> list[str]:
+    preferred = (settings.AI_WRITER_MODEL or "").strip()
+    if preferred.startswith("claude") or preferred.startswith("gemini"):
+        preferred = ""
+    # Retired / enterprise-only IDs → use current free production models
+    if preferred in ("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "llama-3.1-70b-versatile"):
+        preferred = ""
+    ordered: list[str] = []
+    if preferred:
+        ordered.append(preferred)
+    for m in GROQ_MODEL_FALLBACKS:
+        if m not in ordered:
+            ordered.append(m)
+    return ordered
 
 
 async def _groq_json(*, system: str, user: str, max_tokens: int) -> tuple[dict[str, Any], ModelUsage]:
     key = _groq_key()
     if not key:
         raise LLMError("GROQ_API_KEY is not set.")
-    model = (settings.AI_WRITER_MODEL or "").strip()
-    if not model or model.startswith("claude") or model.startswith("gemini"):
-        model = "llama-3.3-70b-versatile"
     timeout = float(settings.AI_WRITER_TIMEOUT_SECONDS or 90)
-    payload = {
-        "model": model,
-        "temperature": 0.7,
-        "max_tokens": max_tokens,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
-    }
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-    async with httpx.AsyncClient(timeout=timeout) as client:
-        resp = await client.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers=headers,
-            json=payload,
-        )
-        if resp.status_code >= 400:
-            logger.error("Groq error %s: %s", resp.status_code, resp.text[:500])
-            raise LLMError(f"Groq API error {resp.status_code}")
-        body = resp.json()
+    last_err = ""
 
-    text = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-    usage_raw = body.get("usage") or {}
-    usage = ModelUsage(
-        input_tokens=int(usage_raw.get("prompt_tokens") or 0),
-        output_tokens=int(usage_raw.get("completion_tokens") or 0),
-        model=model,
-        provider="groq",
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        for model in _groq_models_to_try():
+            payload = {
+                "model": model,
+                "temperature": 0.7,
+                "max_tokens": max_tokens,
+                "response_format": {"type": "json_object"},
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+            }
+            try:
+                resp = await client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers=headers,
+                    json=payload,
+                )
+            except httpx.TimeoutException:
+                last_err = f"timeout after {timeout:.0f}s on {model}"
+                continue
+            except httpx.HTTPError as exc:
+                last_err = str(exc)[:200]
+                continue
+
+            if resp.status_code in (404, 400) and "model" in resp.text.lower():
+                last_err = resp.text[:200]
+                logger.warning("Groq model unavailable %s — trying next", model)
+                continue
+            if resp.status_code >= 400:
+                logger.error("Groq error %s: %s", resp.status_code, resp.text[:500])
+                raise LLMError(f"Groq API error {resp.status_code}: {resp.text[:160]}")
+
+            body = resp.json()
+            text = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+            usage_raw = body.get("usage") or {}
+            usage = ModelUsage(
+                input_tokens=int(usage_raw.get("prompt_tokens") or 0),
+                output_tokens=int(usage_raw.get("completion_tokens") or 0),
+                model=model,
+                provider="groq",
+            )
+            logger.info(
+                "ai_writer groq tokens_in=%s tokens_out=%s model=%s",
+                usage.input_tokens,
+                usage.output_tokens,
+                model,
+            )
+            return _extract_json(text), usage
+
+    raise LLMError(
+        "Groq did not return a usable response. "
+        f"Last error: {last_err[:160] or 'unknown'}"
     )
-    logger.info(
-        "ai_writer groq tokens_in=%s tokens_out=%s model=%s",
-        usage.input_tokens,
-        usage.output_tokens,
-        model,
-    )
-    return _extract_json(text), usage
 
 
 async def _anthropic_json(*, system: str, user: str, max_tokens: int) -> tuple[dict[str, Any], ModelUsage]:
@@ -402,14 +471,18 @@ async def complete_json(
         try:
             return await _gemini_json(system=system, user=user, max_tokens=max_tokens)
         except LLMError as exc:
-            msg = str(exc).lower()
-            busy = "busy" in msg or "503" in msg or "high demand" in msg or "unavailable" in msg
-            if busy and _groq_key():
+            if _groq_key():
                 logger.warning("Gemini failed (%s) — falling back to Groq", exc)
                 return await _groq_json(system=system, user=user, max_tokens=max_tokens)
             raise
     if provider == "groq":
-        return await _groq_json(system=system, user=user, max_tokens=max_tokens)
+        try:
+            return await _groq_json(system=system, user=user, max_tokens=max_tokens)
+        except LLMError as exc:
+            if _gemini_key():
+                logger.warning("Groq failed (%s) — falling back to Gemini", exc)
+                return await _gemini_json(system=system, user=user, max_tokens=max_tokens)
+            raise
     return await _anthropic_json(system=system, user=user, max_tokens=max_tokens)
 
 

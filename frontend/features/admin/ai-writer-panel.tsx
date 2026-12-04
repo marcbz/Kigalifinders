@@ -374,7 +374,7 @@ export function AiWriterPanel({
             ) : statusQ.data ? (
               <span className="text-amber-700">
                 {" "}
-                — set free GEMINI_API_KEY on Render (aistudio.google.com/apikey)
+                — set free GROQ_API_KEY on Render (console.groq.com/keys) or GEMINI_API_KEY
               </span>
             ) : null}
           </p>

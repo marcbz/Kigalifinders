@@ -16,7 +16,16 @@ export function getApiErrorMessage(err: unknown, fallback = "Something went wron
       })
       .join(", ");
   }
-  if (err instanceof Error && err.message) return err.message;
+  if (err instanceof Error && err.message) {
+    const msg = err.message;
+    if (/timeout of \d+ms exceeded/i.test(msg)) {
+      return (
+        "The AI took too long (free Gemini is often busy). Wait 30 seconds and try again, " +
+        "or add a free GROQ_API_KEY on Render from https://console.groq.com/keys — Groq is much faster."
+      );
+    }
+    return msg;
+  }
   return fallback;
 }
 
