@@ -23,12 +23,10 @@ JSON_BLOCK_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
 
 Provider = Literal["gemini", "groq", "anthropic"]
 
-# Try these in order when Gemini is busy / a model id is retired.
+# Keep this short — each model + retry multiplies wait time toward the browser timeout.
 GEMINI_MODEL_FALLBACKS = (
     "gemini-3.8-flash",
     "gemini-2.5-flash",
-    "gemini-flash-latest",
-    "gemini-2.5-flash-lite",
 )
 
 
@@ -204,12 +202,12 @@ async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict
                 f"https://generativelanguage.googleapis.com/v1beta/models/"
                 f"{model}:generateContent?key={key}"
             )
-            # Retry transient overload (503 / 429) a few times per model
-            for attempt in range(3):
+            # At most 2 tries per model (busy Gemini + browser timeout)
+            for attempt in range(2):
                 resp = await client.post(url, json=payload)
                 if resp.status_code in (429, 503):
                     last_err = resp.text[:200]
-                    wait = 1.5 * (attempt + 1)
+                    wait = 1.0 * (attempt + 1)
                     logger.warning(
                         "Gemini %s busy (%s), retry in %.1fs (attempt %s)",
                         model,

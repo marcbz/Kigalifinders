@@ -20,7 +20,31 @@ def _read_style_guide() -> str:
 
 
 def load_style_guide(*, refresh: bool = False) -> str:
-    """Return the style guide markdown. Raises FileNotFoundError if missing."""
+    """Return the full style guide markdown. Raises FileNotFoundError if missing."""
     if refresh:
         _read_style_guide.cache_clear()
     return _read_style_guide()
+
+
+def load_style_guide_for_prompt(*, refresh: bool = False) -> str:
+    """Compact rules for the model — drop long few-shot bodies so Gemini stays fast."""
+    full = load_style_guide(refresh=refresh)
+    marker = "## Few-shot examples"
+    if marker not in full:
+        return full
+    head, _, rest = full.partition(marker)
+    compact_lines: list[str] = [marker, ""]
+    in_fence = False
+    for line in rest.splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        compact_lines.append(line)
+    compact = "\n".join(compact_lines).strip()
+    return (
+        f"{head.rstrip()}\n\n{compact}\n\n"
+        "(Full example bodies are on the server in ai-writer/style-guide.md; "
+        "imitate their SEO quality, not their exact wording.)\n"
+    )

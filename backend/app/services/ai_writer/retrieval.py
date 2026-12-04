@@ -109,7 +109,7 @@ async def _fetch_sitemap_locs(path: str) -> list[str]:
     url = site_url(path)
     locs: list[str] = []
     try:
-        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
             resp = await client.get(url)
             resp.raise_for_status()
             root = ET.fromstring(resp.text)

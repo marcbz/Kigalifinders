@@ -100,8 +100,10 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str = ""
     # Leave empty to use the provider default (gemini-3.8-flash / llama-3.3-70b / claude-sonnet-5-5)
     AI_WRITER_MODEL: str = ""
-    AI_WRITER_TIMEOUT_SECONDS: int = 90
-    AI_WRITER_MAX_RETRIES: int = 2
+    # Per Gemini/Groq HTTP call (not the whole Generate button wait)
+    AI_WRITER_TIMEOUT_SECONDS: int = 75
+    # Extra validation retries after the first attempt (keep low — free Gemini is slow)
+    AI_WRITER_MAX_RETRIES: int = 1
     AI_WRITER_RATE_LIMIT: str = "20/minute"
 
     @property

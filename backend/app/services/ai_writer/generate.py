@@ -32,7 +32,7 @@ from app.services.ai_writer.schema import (
     AiWriterTitleOption,
 )
 from app.services.ai_writer.sanitize import sanitize_description_markdown
-from app.services.ai_writer.style_guide import load_style_guide
+from app.services.ai_writer.style_guide import load_style_guide_for_prompt
 from app.services.ai_writer.validator import score_attempt_for_retry, validate_chosen_content
 
 logger = logging.getLogger(__name__)
@@ -127,11 +127,11 @@ async def find_possible_duplicates(
 
 
 def _system_prompt() -> str:
-    guide = load_style_guide(refresh=True)
+    guide = load_style_guide_for_prompt(refresh=False)
     return (
         "You write SEO, GEO and AEO optimized rental listing copy for Kigali Rent "
         "(kigalirent.com). Follow the style guide exactly. "
-        "Respond with a single JSON object only.\n\n"
+        "Respond with a single JSON object only. Keep answers compact.\n\n"
         f"{guide}"
     )
 

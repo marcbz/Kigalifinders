@@ -359,9 +359,9 @@ export const aiWriterService = {
   extract: (body: Record<string, unknown>) =>
     api.post("/admin/ai-writer/extract", body).then((r) => r.data),
   titles: (body: Record<string, unknown>) =>
-    api.post("/admin/ai-writer/titles", body, { timeout: 120_000 }).then((r) => r.data),
+    api.post("/admin/ai-writer/titles", body, { timeout: 300_000 }).then((r) => r.data),
   generate: (body: Record<string, unknown>) =>
-    api.post("/admin/ai-writer/generate", body, { timeout: 180_000 }).then((r) => r.data),
+    api.post("/admin/ai-writer/generate", body, { timeout: 300_000 }).then((r) => r.data),
   getSettings: () => api.get("/admin/ai-writer/settings").then((r) => r.data),
   saveSettings: (body: Record<string, unknown>) =>
     api.put("/admin/ai-writer/settings", body).then((r) => r.data),

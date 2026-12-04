@@ -190,7 +190,13 @@ export function AiWriterPanel({
       setAssumptions(data.assumptions || []);
       setError("");
     },
-    onError: (e) => setError(getApiErrorMessage(e)),
+    onError: (e) =>
+      setError(
+        getApiErrorMessage(
+          e,
+          "Titles timed out. Wait a few seconds and try again (Gemini can be slow when busy).",
+        ),
+      ),
   });
 
   const generateMut = useMutation({
@@ -219,7 +225,13 @@ export function AiWriterPanel({
       setStep(3);
       setError("");
     },
-    onError: (e) => setError(getApiErrorMessage(e)),
+    onError: (e) =>
+      setError(
+        getApiErrorMessage(
+          e,
+          "Generate timed out. Wait a few seconds and click Generate again.",
+        ),
+      ),
   });
 
   const saveSettingsMut = useMutation({
