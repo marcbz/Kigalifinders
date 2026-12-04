@@ -6,6 +6,7 @@ No extra Python packages — httpx only.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -21,6 +22,14 @@ logger = logging.getLogger(__name__)
 JSON_BLOCK_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
 
 Provider = Literal["gemini", "groq", "anthropic"]
+
+# Try these in order when Gemini is busy / a model id is retired.
+GEMINI_MODEL_FALLBACKS = (
+    "gemini-3.8-flash",
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+    "gemini-2.5-flash-lite",
+)
 
 
 @dataclass
@@ -120,21 +129,26 @@ def _extract_json(text: str) -> dict[str, Any]:
     return data
 
 
+def _gemini_models_to_try() -> list[str]:
+    preferred = (settings.AI_WRITER_MODEL or "").strip()
+    if preferred.startswith("claude") or "llama" in preferred.lower():
+        preferred = ""
+    if preferred in ("gemini-2.0-flash", "gemini-2.0-flash-001", "gemini-1.5-flash", "gemini-1.5-pro"):
+        preferred = ""
+    ordered: list[str] = []
+    if preferred:
+        ordered.append(preferred)
+    for m in GEMINI_MODEL_FALLBACKS:
+        if m not in ordered:
+            ordered.append(m)
+    return ordered
+
+
 async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict[str, Any], ModelUsage]:
     key = _gemini_key()
     if not key:
         raise LLMError("GEMINI_API_KEY is not set.")
-    model = (settings.AI_WRITER_MODEL or "").strip()
-    if not model or model.startswith("claude") or "llama" in model.lower():
-        model = "gemini-3.8-flash"
-    # Retired Google ids still sitting in env — remap automatically
-    if model in ("gemini-2.0-flash", "gemini-2.0-flash-001", "gemini-1.5-flash", "gemini-1.5-pro"):
-        model = "gemini-3.8-flash"
     timeout = float(settings.AI_WRITER_TIMEOUT_SECONDS or 90)
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model}:generateContent?key={key}"
-    )
     payload = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
@@ -144,34 +158,71 @@ async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict
             "responseMimeType": "application/json",
         },
     }
-    async with httpx.AsyncClient(timeout=timeout) as client:
-        resp = await client.post(url, json=payload)
-        if resp.status_code >= 400:
-            logger.error("Gemini error %s: %s", resp.status_code, resp.text[:500])
-            raise LLMError(f"Gemini API error {resp.status_code}: {resp.text[:200]}")
-        body = resp.json()
 
-    parts: list[str] = []
-    for cand in body.get("candidates") or []:
-        content = cand.get("content") or {}
-        for part in content.get("parts") or []:
-            if isinstance(part.get("text"), str):
-                parts.append(part["text"])
-    text = "\n".join(parts)
-    usage_meta = body.get("usageMetadata") or {}
-    usage = ModelUsage(
-        input_tokens=int(usage_meta.get("promptTokenCount") or 0),
-        output_tokens=int(usage_meta.get("candidatesTokenCount") or 0),
-        model=model,
-        provider="gemini",
+    last_err = ""
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        for model in _gemini_models_to_try():
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={key}"
+            )
+            # Retry transient overload (503 / 429) a few times per model
+            for attempt in range(3):
+                resp = await client.post(url, json=payload)
+                if resp.status_code in (429, 503):
+                    last_err = resp.text[:200]
+                    wait = 1.5 * (attempt + 1)
+                    logger.warning(
+                        "Gemini %s busy (%s), retry in %.1fs (attempt %s)",
+                        model,
+                        resp.status_code,
+                        wait,
+                        attempt + 1,
+                    )
+                    await asyncio.sleep(wait)
+                    continue
+                if resp.status_code == 404:
+                    last_err = resp.text[:200]
+                    logger.warning("Gemini model unavailable %s — trying next", model)
+                    break  # next model
+                if resp.status_code >= 400:
+                    logger.error("Gemini error %s: %s", resp.status_code, resp.text[:500])
+                    raise LLMError(f"Gemini API error {resp.status_code}: {resp.text[:200]}")
+
+                body = resp.json()
+                parts: list[str] = []
+                for cand in body.get("candidates") or []:
+                    content = cand.get("content") or {}
+                    for part in content.get("parts") or []:
+                        if isinstance(part.get("text"), str):
+                            parts.append(part["text"])
+                text = "\n".join(parts)
+                if not text.strip():
+                    last_err = "empty response"
+                    break
+                usage_meta = body.get("usageMetadata") or {}
+                usage = ModelUsage(
+                    input_tokens=int(usage_meta.get("promptTokenCount") or 0),
+                    output_tokens=int(usage_meta.get("candidatesTokenCount") or 0),
+                    model=model,
+                    provider="gemini",
+                )
+                logger.info(
+                    "ai_writer gemini tokens_in=%s tokens_out=%s model=%s",
+                    usage.input_tokens,
+                    usage.output_tokens,
+                    model,
+                )
+                return _extract_json(text), usage
+            else:
+                # exhausted retries for this model on 503/429 — try next model
+                continue
+
+    raise LLMError(
+        "Gemini is temporarily busy (high demand). Wait ~30 seconds and try again, "
+        "or add a free GROQ_API_KEY from https://console.groq.com as a backup. "
+        f"Last error: {last_err[:160]}"
     )
-    logger.info(
-        "ai_writer gemini tokens_in=%s tokens_out=%s model=%s",
-        usage.input_tokens,
-        usage.output_tokens,
-        model,
-    )
-    return _extract_json(text), usage
 
 
 async def _groq_json(*, system: str, user: str, max_tokens: int) -> tuple[dict[str, Any], ModelUsage]:
@@ -279,7 +330,10 @@ async def complete_json(
     user: str,
     max_tokens: int = 4096,
 ) -> tuple[dict[str, Any], ModelUsage]:
-    """Generate JSON from the configured provider (Gemini / Groq / Anthropic)."""
+    """Generate JSON from the configured provider (Gemini / Groq / Anthropic).
+
+    If Gemini is overloaded and a Groq key exists, automatically fall back to Groq.
+    """
     provider = resolve_provider()
     if provider is None:
         raise LLMError(
@@ -287,7 +341,15 @@ async def complete_json(
             "(https://aistudio.google.com/apikey). Optional: GROQ_API_KEY or ANTHROPIC_API_KEY."
         )
     if provider == "gemini":
-        return await _gemini_json(system=system, user=user, max_tokens=max_tokens)
+        try:
+            return await _gemini_json(system=system, user=user, max_tokens=max_tokens)
+        except LLMError as exc:
+            msg = str(exc).lower()
+            busy = "busy" in msg or "503" in msg or "high demand" in msg or "unavailable" in msg
+            if busy and _groq_key():
+                logger.warning("Gemini failed (%s) — falling back to Groq", exc)
+                return await _groq_json(system=system, user=user, max_tokens=max_tokens)
+            raise
     if provider == "groq":
         return await _groq_json(system=system, user=user, max_tokens=max_tokens)
     return await _anthropic_json(system=system, user=user, max_tokens=max_tokens)
