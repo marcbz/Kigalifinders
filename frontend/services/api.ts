@@ -346,7 +346,16 @@ export const adminService = {
 
 /** AI Writing Assistant — needs ANTHROPIC_API_KEY on the backend only. */
 export const aiWriterService = {
-  status: () => api.get<{ anthropic_configured: boolean }>("/admin/ai-writer/status").then((r) => r.data),
+  status: () =>
+    api
+      .get<{
+        configured: boolean;
+        provider?: string | null;
+        anthropic_configured?: boolean;
+        gemini_configured?: boolean;
+        groq_configured?: boolean;
+      }>("/admin/ai-writer/status")
+      .then((r) => r.data),
   extract: (body: Record<string, unknown>) =>
     api.post("/admin/ai-writer/extract", body).then((r) => r.data),
   titles: (body: Record<string, unknown>) =>

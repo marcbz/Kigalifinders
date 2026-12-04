@@ -90,9 +90,16 @@ class Settings(BaseSettings):
 
     RATE_LIMIT: str = "100/minute"
 
-    # AI Writing Assistant (Anthropic — server only; never expose to the browser)
+    # AI Writing Assistant (server only — never expose keys to the browser)
+    # Free testing: set GEMINI_API_KEY from https://aistudio.google.com/apikey
+    # Optional paid: ANTHROPIC_API_KEY. Optional free alt: GROQ_API_KEY.
+    AI_WRITER_PROVIDER: str = "auto"  # auto | gemini | groq | anthropic
+    GEMINI_API_KEY: str = ""
+    GOOGLE_AI_API_KEY: str = ""  # alias for GEMINI_API_KEY
+    GROQ_API_KEY: str = ""
     ANTHROPIC_API_KEY: str = ""
-    AI_WRITER_MODEL: str = "claude-sonnet-5-5"
+    # Leave empty to use the provider default (gemini-2.0-flash / llama-3.3-70b / claude-sonnet-5-5)
+    AI_WRITER_MODEL: str = ""
     AI_WRITER_TIMEOUT_SECONDS: int = 90
     AI_WRITER_MAX_RETRIES: int = 2
     AI_WRITER_RATE_LIMIT: str = "20/minute"

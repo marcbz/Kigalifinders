@@ -1,7 +1,7 @@
 """AI Writing Assistant admin API.
 
-Setup: set ANTHROPIC_API_KEY in backend .env. Everything else uses the existing DB
-and public sitemaps — no extra services.
+Free testing: set GEMINI_API_KEY (Google AI Studio). Optional: GROQ_API_KEY or ANTHROPIC_API_KEY.
+Everything else uses the existing DB and public sitemaps — no extra services.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import require_admin, require_staff
 from app.database.session import get_db
 from app.models import AiWriterGeneration, User
-from app.services.ai_writer.anthropic_client import AnthropicError, anthropic_configured
+from app.services.ai_writer.llm_client import LLMError, ai_writer_configured, provider_status
 from app.services.ai_writer.contracts import (
     AiWriterContextRequest,
     AiWriterContextResponse,
@@ -41,16 +41,27 @@ router = APIRouter(prefix="/admin/ai-writer", tags=["AI Writer"])
 
 def _http_from_runtime(exc: Exception) -> HTTPException:
     msg = str(exc) or "AI writer failed"
-    code = status.HTTP_503_SERVICE_UNAVAILABLE if "ANTHROPIC_API_KEY" in msg else status.HTTP_502_BAD_GATEWAY
-    if isinstance(exc, AnthropicError):
-        code = status.HTTP_502_BAD_GATEWAY if anthropic_configured() else status.HTTP_503_SERVICE_UNAVAILABLE
-    return HTTPException(status_code=code, detail=msg)
+    missing = any(
+        x in msg
+        for x in ("GEMINI_API_KEY", "GROQ_API_KEY", "ANTHROPIC_API_KEY", "No AI key")
+    )
+    if isinstance(exc, LLMError) or missing:
+        code = (
+            status.HTTP_503_SERVICE_UNAVAILABLE
+            if not ai_writer_configured() or missing
+            else status.HTTP_502_BAD_GATEWAY
+        )
+        return HTTPException(status_code=code, detail=msg)
+    return HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=msg)
 
 
 @router.get("/status")
 async def ai_writer_status(user: Annotated[User, Depends(require_staff)]):
     _ = user
-    return {"anthropic_configured": anthropic_configured()}
+    status_payload = provider_status()
+    # Keep anthropic_configured for older UI builds
+    status_payload["anthropic_configured"] = status_payload["configured"]
+    return status_payload
 
 
 @router.post("/context", response_model=AiWriterContextResponse)

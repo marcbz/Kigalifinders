@@ -357,8 +357,13 @@ export function AiWriterPanel({
           <p className="text-sm font-semibold text-navy-800 dark:text-white">Write with AI</p>
           <p className="text-xs text-gray-500">
             Step {step} of 3
-            {statusQ.data && !statusQ.data.anthropic_configured ? (
-              <span className="text-amber-700"> — set ANTHROPIC_API_KEY in backend .env for titles/generate</span>
+            {statusQ.data?.configured ? (
+              <span className="text-emerald-700"> — using {statusQ.data.provider || "AI"}</span>
+            ) : statusQ.data ? (
+              <span className="text-amber-700">
+                {" "}
+                — set free GEMINI_API_KEY on Render (aistudio.google.com/apikey)
+              </span>
             ) : null}
           </p>
         </div>

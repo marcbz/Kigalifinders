@@ -16,7 +16,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.models import AiWriterGeneration, Property, PropertyStatusEnum
-from app.services.ai_writer.anthropic_client import ClaudeUsage, anthropic_configured, claude_json
+from app.services.ai_writer.llm_client import ClaudeUsage, ai_writer_configured, complete_json
 from app.services.ai_writer.contracts import (
     AiWriterFormSnapshot,
     AiWriterGenerateResponse,
@@ -144,9 +144,10 @@ async def generate_titles(
     user_id: Optional[UUID],
     style_tag: Optional[str] = None,
 ) -> AiWriterTitlesResponse:
-    if not anthropic_configured():
+    if not ai_writer_configured():
         raise RuntimeError(
-            "ANTHROPIC_API_KEY is not set. Add it to the backend .env to generate copy."
+            "No AI key configured. For free testing set GEMINI_API_KEY "
+            "(https://aistudio.google.com/apikey) on the backend."
         )
 
     retrieval = await build_retrieval_context(db, form)
@@ -179,7 +180,7 @@ async def generate_titles(
         "Never invent features. Only use landmark if facts.landmark is set."
     )
 
-    data, usage = await claude_json(system=_system_prompt(), user=user, max_tokens=2000)
+    data, usage = await complete_json(system=_system_prompt(), user=user, max_tokens=2000)
     options = [AiWriterTitleOption.model_validate(o) for o in (data.get("title_options") or [])]
     assumptions = list(data.get("assumptions") or [])
     assumptions.extend(dupes)
@@ -212,9 +213,10 @@ async def generate_listing(
     previous_style_tag: Optional[str] = None,
     append_id_to_card_title: bool = False,
 ) -> AiWriterGenerateResponse:
-    if not anthropic_configured():
+    if not ai_writer_configured():
         raise RuntimeError(
-            "ANTHROPIC_API_KEY is not set. Add it to the backend .env to generate copy."
+            "No AI key configured. For free testing set GEMINI_API_KEY "
+            "(https://aistudio.google.com/apikey) on the backend."
         )
 
     retrieval = await build_retrieval_context(db, form)
@@ -231,7 +233,7 @@ async def generate_listing(
     max_retries = int(settings.AI_WRITER_MAX_RETRIES or 2)
 
     best: Optional[tuple[AiWriterChosen, Any, list[str], int]] = None
-    total_usage = ClaudeUsage(model=settings.AI_WRITER_MODEL)
+    total_usage = ClaudeUsage(model=settings.AI_WRITER_MODEL or "auto")
     validation_feedback: list[dict] = []
     retries_used = 0
     last_assumptions: list[str] = []
@@ -276,7 +278,7 @@ async def generate_listing(
         )
 
         try:
-            data, usage = await claude_json(system=_system_prompt(), user=user, max_tokens=5000)
+            data, usage = await complete_json(system=_system_prompt(), user=user, max_tokens=5000)
         except Exception:
             if best:
                 break
