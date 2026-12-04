@@ -180,7 +180,7 @@ async def generate_titles(
         "Never invent features. Only use landmark if facts.landmark is set."
     )
 
-    data, usage = await complete_json(system=_system_prompt(), user=user, max_tokens=2000)
+    data, usage = await complete_json(system=_system_prompt(), user=user, max_tokens=4096)
     options = [AiWriterTitleOption.model_validate(o) for o in (data.get("title_options") or [])]
     assumptions = list(data.get("assumptions") or [])
     assumptions.extend(dupes)
@@ -266,19 +266,22 @@ async def generate_listing(
             )
         )
         user += (
-            "\nReturn JSON with keys: assumptions (string[]), chosen: {"
+            "\nReturn ONE compact JSON object with keys: assumptions (string[]), chosen: {"
             "title, card_title, h1, slug, seo_title, excerpt, description_markdown, "
-            "meta_description, faq ([{question,answer}]), internal_links (string[]), "
+            "meta_description, faq ([{question,answer}] max 4), internal_links (string[]), "
             "keywords (string[]), style_tag }. "
             f"style_tag MUST be \"{style}\". "
+            "Keep description_markdown under 1200 words: max 3 short intro paragraphs, "
+            "then Rental Details, Quick FAQ, Contact, closing line. "
             "Use ONLY allowlist_urls for links. "
             f"Slug must be lowercase and end with -{listing_code.lower()}. "
             "If previous_output is set, change structure and opening sentence. "
-            "If validation_feedback is set, fix those issues (note current=N char counts)."
+            "If validation_feedback is set, fix those issues (note current=N char counts). "
+            "Do not wrap JSON in markdown fences. Finish the full JSON object."
         )
 
         try:
-            data, usage = await complete_json(system=_system_prompt(), user=user, max_tokens=5000)
+            data, usage = await complete_json(system=_system_prompt(), user=user, max_tokens=8192)
         except Exception:
             if best:
                 break

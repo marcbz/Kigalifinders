@@ -104,3 +104,12 @@ def test_sanitize_strips_script_tags():
     assert "<script" not in clean.lower()
     assert "javascript:" not in clean.lower()
     assert "Hello" in clean
+
+
+def test_repair_truncated_json_closes_open_string():
+    from app.services.ai_writer.llm_client import _extract_json
+
+    truncated = '{"chosen": {"title": "3 Bedroom Apartment for Rent in Kimironko", "excerpt": "Fully furnished'
+    data = _extract_json(truncated)
+    assert data["chosen"]["title"].startswith("3 Bedroom")
+    assert "excerpt" in data["chosen"]

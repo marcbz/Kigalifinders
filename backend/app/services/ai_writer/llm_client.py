@@ -109,6 +109,37 @@ def provider_status() -> dict[str, Any]:
     }
 
 
+def _repair_truncated_json(raw: str) -> str:
+    """Best-effort close for truncated model JSON (common when max tokens hit mid-string)."""
+    s = raw.rstrip()
+    if not s:
+        return s
+    # Close an open string if we ended mid-value
+    in_string = False
+    escape = False
+    for ch in s:
+        if escape:
+            escape = False
+            continue
+        if ch == "\\":
+            escape = True
+            continue
+        if ch == '"':
+            in_string = not in_string
+    if in_string:
+        s += '"'
+    # Drop a trailing dangling comma
+    s = re.sub(r",\s*$", "", s)
+    # Balance braces / brackets
+    opens = s.count("{") - s.count("}")
+    open_brackets = s.count("[") - s.count("]")
+    if open_brackets > 0:
+        s += "]" * open_brackets
+    if opens > 0:
+        s += "}" * opens
+    return s
+
+
 def _extract_json(text: str) -> dict[str, Any]:
     text = (text or "").strip()
     if not text:
@@ -120,10 +151,17 @@ def _extract_json(text: str) -> dict[str, Any]:
         end = raw.rfind("}")
         if start >= 0 and end > start:
             raw = raw[start : end + 1]
+        elif start >= 0:
+            raw = raw[start:]
     try:
         data = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise LLMError(f"Model did not return valid JSON: {exc}") from exc
+    except json.JSONDecodeError as first_exc:
+        repaired = _repair_truncated_json(raw)
+        try:
+            data = json.loads(repaired)
+            logger.warning("Recovered truncated JSON via repair (%s)", first_exc)
+        except json.JSONDecodeError as exc:
+            raise LLMError(f"Model did not return valid JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise LLMError("Model JSON root must be an object")
     return data
@@ -191,14 +229,16 @@ async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict
 
                 body = resp.json()
                 parts: list[str] = []
+                finish_reason = None
                 for cand in body.get("candidates") or []:
+                    finish_reason = cand.get("finishReason") or finish_reason
                     content = cand.get("content") or {}
                     for part in content.get("parts") or []:
                         if isinstance(part.get("text"), str):
                             parts.append(part["text"])
                 text = "\n".join(parts)
                 if not text.strip():
-                    last_err = "empty response"
+                    last_err = f"empty response (finishReason={finish_reason})"
                     break
                 usage_meta = body.get("usageMetadata") or {}
                 usage = ModelUsage(
@@ -207,13 +247,33 @@ async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict
                     model=model,
                     provider="gemini",
                 )
+                try:
+                    data = _extract_json(text)
+                except LLMError as parse_exc:
+                    # Truncated mid-JSON — bump tokens once and retry same model
+                    if finish_reason == "MAX_TOKENS" or "Unterminated string" in str(parse_exc):
+                        last_err = str(parse_exc)
+                        if max_tokens < 8192 and attempt == 0:
+                            logger.warning(
+                                "Gemini truncated JSON on %s — retrying with more tokens",
+                                model,
+                            )
+                            max_tokens = min(8192, max(max_tokens * 2, 8192))
+                            payload["generationConfig"]["maxOutputTokens"] = max_tokens
+                            continue
+                        raise LLMError(
+                            "The AI response was cut off mid-listing (too long for one reply). "
+                            "Click Generate again — it usually succeeds on retry."
+                        ) from parse_exc
+                    raise
                 logger.info(
-                    "ai_writer gemini tokens_in=%s tokens_out=%s model=%s",
+                    "ai_writer gemini tokens_in=%s tokens_out=%s model=%s finish=%s",
                     usage.input_tokens,
                     usage.output_tokens,
                     model,
+                    finish_reason,
                 )
-                return _extract_json(text), usage
+                return data, usage
             else:
                 # exhausted retries for this model on 503/429 — try next model
                 continue
