@@ -24,6 +24,7 @@ type FormLike = Record<string, unknown> & {
   year_built?: string;
   listing_code?: string;
   lot_size_sqm: string;
+  area_sqm: string;
   district_id: string;
   neighborhood_id: string;
   property_type_ids: string[];
@@ -36,6 +37,24 @@ type FormLike = Record<string, unknown> & {
   has_kitchen: string;
   pets_allowed: string;
 };
+
+type RegenSection =
+  | "title"
+  | "slug"
+  | "excerpt"
+  | "description"
+  | "meta_title"
+  | "meta_description";
+
+function ynToForm(v: boolean | null | undefined): string | undefined {
+  if (v === true) return "yes";
+  if (v === false) return "no";
+  return undefined;
+}
+
+function isBlank(v: unknown): boolean {
+  return v == null || String(v).trim() === "";
+}
 
 type Props = {
   form: FormLike;
@@ -160,6 +179,7 @@ export function AiWriterPanel({
       pets_allowed: yn(form.pets_allowed),
       year_built: form.year_built ? parseInt(String(form.year_built), 10) : undefined,
       plot_area_sqm: form.lot_size_sqm ? parseFloat(form.lot_size_sqm) : undefined,
+      living_area_sqm: form.area_sqm ? parseFloat(form.area_sqm) : undefined,
       listing_code: form.listing_code || undefined,
       landmark: landmark || undefined,
       raw_notes: rawNotes || undefined,
@@ -173,7 +193,7 @@ export function AiWriterPanel({
       setExtract(data);
       setAssumptions(data.assumptions || []);
       setError("");
-      if (!data.needs_confirmation) setStep(2);
+      // Stay on step 1 so admin can fill form fields from facts before titles
     },
     onError: (e) => setError(getApiErrorMessage(e)),
   });
@@ -200,7 +220,7 @@ export function AiWriterPanel({
   });
 
   const generateMut = useMutation({
-    mutationFn: (opts?: { regenerate?: boolean }) =>
+    mutationFn: (opts?: { regenerate?: boolean; sections?: RegenSection[] }) =>
       aiWriterService.generate({
         form: formSnapshot,
         facts: {
@@ -210,9 +230,13 @@ export function AiWriterPanel({
         chosen_title: chosenTitle,
         title_format: titleFormat,
         style_tag: styleTag === "auto" ? undefined : styleTag,
-        previous_output: opts?.regenerate ? chosen : undefined,
-        previous_style_tag: opts?.regenerate ? chosen?.style_tag : undefined,
+        previous_output: opts?.regenerate || (opts?.sections && opts.sections.length > 0) ? chosen : undefined,
+        previous_style_tag:
+          opts?.regenerate || (opts?.sections && opts.sections.length > 0)
+            ? chosen?.style_tag
+            : undefined,
         append_id_to_card_title: appendId,
+        regenerate_sections: opts?.sections?.length ? opts.sections : undefined,
       }),
     onSuccess: (data) => {
       setPreviousChosen(chosen);
@@ -222,6 +246,9 @@ export function AiWriterPanel({
       if (data.output?.facts?.listing_code && !form.listing_code) {
         onApply({ listing_code: data.output.facts.listing_code });
       }
+      // Keep the chosen title in sync if title section was rewritten
+      const nextTitle = data.output?.chosen?.card_title || data.output?.chosen?.title;
+      if (nextTitle) setChosenTitle(nextTitle);
       setStep(3);
       setError("");
     },
@@ -303,6 +330,84 @@ export function AiWriterPanel({
     onApply(patch);
   }
 
+  /** Fill amenity / size / code fields on the property form from extracted facts (empty fields only). */
+  function applyFactsToForm({ overwrite = false }: { overwrite?: boolean } = {}) {
+    const facts = extract?.facts;
+    if (!facts) return;
+    const patch: Partial<FormLike> = {};
+    const setIf = (key: keyof FormLike, value: string | undefined) => {
+      if (value == null || value === "") return;
+      if (!overwrite && !isBlank(form[key])) return;
+      patch[key] = value as never;
+    };
+
+    setIf("is_furnished_yn", ynToForm(facts.furnished));
+    setIf("has_pool", ynToForm(facts.pool));
+    setIf("has_jacuzzi", ynToForm(facts.jacuzzi));
+    setIf("has_garden", ynToForm(facts.garden));
+    setIf("has_parking", ynToForm(facts.parking));
+    setIf("has_balcony", ynToForm(facts.balcony));
+    setIf("has_kitchen", ynToForm(facts.kitchen));
+    setIf("pets_allowed", ynToForm(facts.pets_allowed));
+    setIf("bedrooms", facts.bedrooms != null ? String(facts.bedrooms) : undefined);
+    setIf("bathrooms", facts.bathrooms != null ? String(facts.bathrooms) : undefined);
+    setIf("year_built", facts.year_built != null ? String(facts.year_built) : undefined);
+    setIf("listing_code", facts.listing_code ? String(facts.listing_code) : undefined);
+    setIf("lot_size_sqm", facts.plot_area_sqm != null ? String(facts.plot_area_sqm) : undefined);
+    setIf("area_sqm", facts.living_area_sqm != null ? String(facts.living_area_sqm) : undefined);
+
+    if (!Object.keys(patch).length) {
+      setError("No empty amenity/size fields to fill — enable overwrite or fill more facts in notes.");
+      return;
+    }
+    const prev: Partial<FormLike> = {};
+    (Object.keys(patch) as (keyof FormLike)[]).forEach((k) => {
+      prev[k] = form[k] as never;
+    });
+    setUndoStack((s) => [...s, prev]);
+    onApply(patch);
+    setError("");
+  }
+
+  /** Fill amenity / size / code fields on the property form from extracted facts (empty fields only). */
+  function applyFactsToForm({ overwrite = false }: { overwrite?: boolean } = {}) {
+    const facts = extract?.facts;
+    if (!facts) return;
+    const patch: Partial<FormLike> = {};
+    const setIf = (key: keyof FormLike, value: string | undefined) => {
+      if (value == null || value === "") return;
+      if (!overwrite && !isBlank(form[key])) return;
+      patch[key] = value as never;
+    };
+
+    setIf("is_furnished_yn", ynToForm(facts.furnished));
+    setIf("has_pool", ynToForm(facts.pool));
+    setIf("has_jacuzzi", ynToForm(facts.jacuzzi));
+    setIf("has_garden", ynToForm(facts.garden));
+    setIf("has_parking", ynToForm(facts.parking));
+    setIf("has_balcony", ynToForm(facts.balcony));
+    setIf("has_kitchen", ynToForm(facts.kitchen));
+    setIf("pets_allowed", ynToForm(facts.pets_allowed));
+    setIf("bedrooms", facts.bedrooms != null ? String(facts.bedrooms) : undefined);
+    setIf("bathrooms", facts.bathrooms != null ? String(facts.bathrooms) : undefined);
+    setIf("year_built", facts.year_built != null ? String(facts.year_built) : undefined);
+    setIf("listing_code", facts.listing_code ? String(facts.listing_code) : undefined);
+    setIf("lot_size_sqm", facts.plot_area_sqm != null ? String(facts.plot_area_sqm) : undefined);
+    setIf("area_sqm", facts.living_area_sqm != null ? String(facts.living_area_sqm) : undefined);
+
+    if (!Object.keys(patch).length) {
+      setError("No empty amenity/size fields to fill — enable overwrite or fill more facts in notes.");
+      return;
+    }
+    const prev: Partial<FormLike> = {};
+    (Object.keys(patch) as (keyof FormLike)[]).forEach((k) => {
+      prev[k] = form[k] as never;
+    });
+    setUndoStack((s) => [...s, prev]);
+    onApply(patch);
+    setError("");
+  }
+
   function undoLast() {
     const last = undoStack[undoStack.length - 1];
     if (!last) return;
@@ -313,9 +418,11 @@ export function AiWriterPanel({
   function FieldActions({
     field,
     value,
+    section,
   }: {
     field: keyof FormLike;
     value?: string;
+    section?: RegenSection;
   }) {
     return (
       <div className="flex flex-wrap gap-2 mt-1">
@@ -336,6 +443,16 @@ export function AiWriterPanel({
         >
           {locked[field as string] ? "Unlock" : "Lock"}
         </button>
+        {section ? (
+          <button
+            type="button"
+            className="text-xs underline text-navy-700"
+            disabled={generateMut.isPending || !chosen}
+            onClick={() => generateMut.mutate({ sections: [section] })}
+          >
+            {generateMut.isPending ? "Rewriting…" : "Regenerate this"}
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -462,7 +579,7 @@ export function AiWriterPanel({
         </label>
         <label className="flex items-center gap-2 text-xs md:col-span-2">
           <input type="checkbox" checked={appendId} onChange={(e) => setAppendId(e.target.checked)} />
-          Append (listing ID) to card title
+          Append (listing ID) to card title only — titles never include the code by default
         </label>
       </div>
 
@@ -525,9 +642,26 @@ export function AiWriterPanel({
               <pre className="whitespace-pre-wrap bg-gray-50 p-2 rounded max-h-40 overflow-auto">
                 {JSON.stringify(extract.facts, null, 2)}
               </pre>
-              <Button type="button" size="sm" onClick={() => setStep(2)}>
-                Continue to titles
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => applyFactsToForm()}>
+                  Fill empty form fields
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => applyFactsToForm({ overwrite: true })}
+                >
+                  Overwrite form fields from facts
+                </Button>
+                <Button type="button" size="sm" onClick={() => setStep(2)}>
+                  Continue to titles
+                </Button>
+              </div>
+              <p className="text-gray-500">
+                Fills furnished, balcony, plot/living area, kitchen, beds/baths, pool, year built,
+                listing code, parking, jacuzzi, garden, pets — from extracted facts.
+              </p>
             </div>
           ) : null}
         </div>
@@ -612,14 +746,14 @@ export function AiWriterPanel({
           <div>
             <p className="text-xs font-semibold">Title</p>
             <p className="text-sm">{chosen.card_title || chosen.title}</p>
-            <FieldActions field="title" value={chosen.card_title || chosen.title} />
+            <FieldActions field="title" value={chosen.card_title || chosen.title} section="title" />
           </div>
           <div>
             <p className="text-xs font-semibold">
               Slug {slugConfirm ? <span className="text-amber-700">(confirm overwrite of published URL)</span> : null}
             </p>
             <p className="text-sm break-all">{chosen.slug}</p>
-            <FieldActions field="slug" value={chosen.slug} />
+            <FieldActions field="slug" value={chosen.slug} section="slug" />
             {slugConfirm ? (
               <Button type="button" size="sm" className="mt-1" onClick={() => applyField("slug", chosen.slug || "")}>
                 Confirm slug change
@@ -634,28 +768,28 @@ export function AiWriterPanel({
               </span>
             </p>
             <p className="text-sm">{chosen.excerpt}</p>
-            <FieldActions field="short_description" value={chosen.excerpt} />
+            <FieldActions field="short_description" value={chosen.excerpt} section="excerpt" />
           </div>
           <div>
             <p className="text-xs font-semibold">Description (markdown)</p>
             <pre className="text-xs whitespace-pre-wrap bg-gray-50 p-2 rounded max-h-56 overflow-auto">
               {chosen.description_markdown}
             </pre>
-            <FieldActions field="description" value={chosen.description_markdown} />
+            <FieldActions field="description" value={chosen.description_markdown} section="description" />
           </div>
           <div>
             <p className="text-xs font-semibold">
               Meta title <span className={charColor(metaTitleLen, 0, 60)}>({metaTitleLen}/60)</span>
             </p>
             <p className="text-sm">{chosen.seo_title}</p>
-            <FieldActions field="meta_title" value={chosen.seo_title} />
+            <FieldActions field="meta_title" value={chosen.seo_title} section="meta_title" />
           </div>
           <div>
             <p className="text-xs font-semibold">
               Meta description <span className={charColor(metaDescLen, 0, 160)}>({metaDescLen}/160)</span>
             </p>
             <p className="text-sm">{chosen.meta_description}</p>
-            <FieldActions field="meta_description" value={chosen.meta_description} />
+            <FieldActions field="meta_description" value={chosen.meta_description} section="meta_description" />
           </div>
           {chosen.style_tag ? <p className="text-xs text-gray-500">Style: {chosen.style_tag}</p> : null}
         </div>

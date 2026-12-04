@@ -52,6 +52,7 @@ class AiWriterFormSnapshot(BaseModel):
     pets_allowed: Optional[bool] = None
     year_built: Optional[int] = None
     plot_area_sqm: Optional[float] = None
+    living_area_sqm: Optional[float] = None
     listing_code: Optional[str] = None
     landmark: Optional[str] = None
     raw_notes: Optional[str] = None
@@ -127,6 +128,17 @@ class AiWriterTitlesResponse(BaseModel):
     assumptions: list[str] = Field(default_factory=list)
 
 
+# Fields the admin can regenerate without rewriting the whole listing.
+AiWriterSection = Literal[
+    "title",
+    "slug",
+    "excerpt",
+    "description",
+    "meta_title",
+    "meta_description",
+]
+
+
 class AiWriterGenerateRequest(BaseModel):
     form: AiWriterFormSnapshot
     facts: AiWriterFactSheet
@@ -136,6 +148,8 @@ class AiWriterGenerateRequest(BaseModel):
     previous_output: Optional[AiWriterChosen] = None
     previous_style_tag: Optional[str] = None
     append_id_to_card_title: bool = False
+    # When set with previous_output, only rewrite these sections (keeps the rest).
+    regenerate_sections: list[AiWriterSection] = Field(default_factory=list)
 
 
 class AiWriterGenerateResponse(BaseModel):

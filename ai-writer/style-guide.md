@@ -38,6 +38,9 @@ inside the structured JSON (FAQ in markdown for now; structured FAQ field is res
 - Do not invent features.
 - Do not reuse a differentiator used in a recent title in the same neighborhood.
 - Titles and slugs must be unique in the database.
+- **Never** put the listing code (e.g. D4A, S22A) in TITLE, card_title, seo_title, or H1.
+  The code belongs in the slug suffix and Rental Details only. Append `(CODE)` to the card
+  title only when the admin explicitly toggles that option (server handles it).
 
 ### Title formats to rotate
 
@@ -95,8 +98,10 @@ or price led. Do not invent a feature.
   3. Contact block
   4. Closing line from settings
 - **"Pets: Not allowed" appears ONLY in Rental Details.** Never write a sentence like "No pets allowed." in prose.
-- Currency: USD as the main price. If the source is RWF, convert with the settings rate and show both,
-  e.g. `$540 (800,000 RWF)`. Round converted prices to a clean number. State the rate used in assumptions.
+- Currency: USD as the main price in prose.
+  - **Only** mention RWF when the source price was provided in RWF (form currency or notes).
+    Then convert with the settings rate and show both, e.g. `$540 (800,000 RWF)`.
+  - If the listing is already in USD, write `$X` only — do **not** invent or append an RWF figure.
 - Rotate structure and tone between listings. Never reuse an opening sentence from existing listings.
 - A "pool table" is **not** a swimming pool. Keep Pool = No unless there is a swimming pool; write "billiards table" if needed.
 

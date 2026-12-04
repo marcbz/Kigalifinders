@@ -96,6 +96,52 @@ def test_regenerate_picks_different_style_tag():
     assert _pick_style("quick_facts", "quick_facts") != "quick_facts"
 
 
+def test_title_never_keeps_listing_code():
+    from app.services.ai_writer.generate import _strip_listing_code_from_title
+
+    assert (
+        _strip_listing_code_from_title(
+            "4 Bedroom Apartment for Rent in Nyarutarama (D4A)", "D4A"
+        )
+        == "4 Bedroom Apartment for Rent in Nyarutarama"
+    )
+    assert "S22A" not in _strip_listing_code_from_title("Furnished House S22A", "S22A")
+
+
+def test_usd_listing_does_not_flag_source_was_rwf():
+    result = extract_facts(_form(price=900, currency="USD", raw_notes="Nice flat $900"))
+    assert result.facts.source_was_rwf is False
+
+
+def test_rwf_form_sets_source_was_rwf_and_converts():
+    result = extract_facts(_form(price=1_305_000, currency="RWF", raw_notes="Rent 1.3m RWF"))
+    assert result.facts.source_was_rwf is True
+    assert result.facts.currency == "USD"
+    assert result.facts.price is not None and result.facts.price < 1_305_000
+
+
+def test_notes_infer_amenities_when_form_blank():
+    result = extract_facts(
+        _form(
+            furnished=None,
+            pool=None,
+            jacuzzi=None,
+            garden=None,
+            parking=None,
+            balcony=None,
+            raw_notes="Fully furnished with balcony, parking, garden and jacuzzi. Swimming pool. Built in 2022. Living area 180 m2.",
+        )
+    )
+    assert result.facts.furnished is True
+    assert result.facts.balcony is True
+    assert result.facts.parking is True
+    assert result.facts.garden is True
+    assert result.facts.jacuzzi is True
+    assert result.facts.pool is True
+    assert result.facts.year_built == 2022
+    assert result.facts.living_area_sqm == 180
+
+
 def test_sanitize_strips_script_tags():
     from app.services.ai_writer.sanitize import sanitize_description_markdown
 

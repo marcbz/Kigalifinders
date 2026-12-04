@@ -73,8 +73,11 @@ class AiWriterFactSheet(BaseModel):
     pets_allowed: Optional[bool] = None
     year_built: Optional[int] = None
     plot_area_sqm: Optional[float] = None
+    living_area_sqm: Optional[float] = None
     landmark: Optional[str] = None
     listing_code: Optional[str] = None
+    # True only when the source price was RWF (converted to USD for copy).
+    source_was_rwf: bool = False
     extras: list[str] = Field(default_factory=list)
     raw_notes_summary: Optional[str] = None
 

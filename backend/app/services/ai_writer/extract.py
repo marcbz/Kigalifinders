@@ -26,10 +26,39 @@ PRICE_RE = re.compile(
 BATH_FRAC_RE = re.compile(r"\b(?P<n>\d+\.\d+)\s*bath", re.IGNORECASE)
 POOL_TABLE_RE = re.compile(r"\bpool\s+table\b|\bbilliards?\b|\bsnooker\b", re.IGNORECASE)
 SWIMMING_POOL_RE = re.compile(r"\bswimming\s+pool\b", re.IGNORECASE)
+JACUZZI_RE = re.compile(r"\bjacuzzi\b|\bhot\s+tub\b", re.IGNORECASE)
+GARDEN_RE = re.compile(r"\bgarden\b|\byard\b", re.IGNORECASE)
+PARKING_RE = re.compile(r"\bparking\b|\bcarport\b|\bgarage\b", re.IGNORECASE)
+BALCONY_RE = re.compile(r"\bbalcony\b|\bterrace\b", re.IGNORECASE)
+KITCHEN_RE = re.compile(r"\bkitchen\b", re.IGNORECASE)
+PETS_YES_RE = re.compile(r"\bpets?\s+allowed\b|\bpets?\s+welcome\b|\bpets?\s+ok\b", re.IGNORECASE)
+PETS_NO_RE = re.compile(r"\bno\s+pets?\b|\bpets?\s+not\s+allowed\b", re.IGNORECASE)
+YEAR_BUILT_RE = re.compile(
+    r"\b(?:built|year\s+built|construction)\s*(?:in\s*)?(?P<y>19\d{2}|20\d{2})\b",
+    re.IGNORECASE,
+)
+PLOT_AREA_RE = re.compile(
+    r"\b(?:plot|lot|land)\s*(?:area|size)?\s*[:=]?\s*(?P<n>\d{2,5}(?:\.\d+)?)\s*(?:m2|m²|sqm|sq\.?\s*m)\b",
+    re.IGNORECASE,
+)
+LIVING_AREA_RE = re.compile(
+    r"\b(?:living|internal|floor|house|apartment)?\s*(?:area|size)\s*[:=]?\s*(?P<n>\d{2,5}(?:\.\d+)?)\s*(?:m2|m²|sqm|sq\.?\s*m)\b",
+    re.IGNORECASE,
+)
 AI_CHATTER_STRIP_RE = re.compile(
     r"here is a polished version.*$|\[current exchange rate\]|as an ai[,:].*$",
     re.IGNORECASE | re.MULTILINE,
 )
+
+
+def _bool_from_notes(notes: str, yes_re: re.Pattern[str], no_re: Optional[re.Pattern[str]] = None) -> Optional[bool]:
+    if yes_re.search(notes):
+        if no_re and no_re.search(notes):
+            return None
+        return True
+    if no_re and no_re.search(notes):
+        return False
+    return None
 
 
 def _clean_notes(raw: Optional[str]) -> str:
@@ -195,6 +224,9 @@ def extract_facts(
             currency = str(confirmations["currency"]).upper()
         assumptions.append(f"Price set from your confirmation: {price:g} {currency}")
 
+    # Only show RWF in copy when the working currency is/was RWF (never invent RWF for USD).
+    source_was_rwf = currency == "RWF"
+
     if currency == "RWF" and price is not None and usd_to_rwf > 0:
         usd = round(price / usd_to_rwf)
         # Round to a clean number
@@ -205,8 +237,7 @@ def extract_facts(
         )
         price = float(usd)
         currency = "USD"
-
-    assumptions.append(f"USD to RWF rate used for copy: {usd_to_rwf:g}")
+        source_was_rwf = True
 
     for label, value in (
         ("neighborhood", form.neighborhood),
@@ -216,6 +247,53 @@ def extract_facts(
     ):
         if value is None or value == "":
             missing.append(label)
+
+    # Infer amenity / size fields from notes when the form left them blank
+    def _fill_bool(current: Optional[bool], inferred: Optional[bool], label: str) -> Optional[bool]:
+        if current is not None:
+            return current
+        if inferred is not None:
+            assumptions.append(f"{label} inferred from notes: {inferred}")
+            return inferred
+        return None
+
+    jacuzzi = _fill_bool(form.jacuzzi, _bool_from_notes(notes, JACUZZI_RE), "Jacuzzi")
+    garden = _fill_bool(form.garden, _bool_from_notes(notes, GARDEN_RE), "Garden")
+    parking = _fill_bool(form.parking, _bool_from_notes(notes, PARKING_RE), "Parking")
+    balcony = _fill_bool(form.balcony, _bool_from_notes(notes, BALCONY_RE), "Balcony")
+    kitchen = _fill_bool(form.kitchen, _bool_from_notes(notes, KITCHEN_RE), "Kitchen")
+    pets_allowed = _fill_bool(
+        form.pets_allowed,
+        _bool_from_notes(notes, PETS_YES_RE, PETS_NO_RE),
+        "Pets allowed",
+    )
+    if pool is None:
+        if SWIMMING_POOL_RE.search(notes):
+            pool = True
+            assumptions.append("Pool inferred from notes: True")
+        elif not POOL_TABLE_RE.search(notes):
+            pool = False
+
+    year_built = form.year_built
+    if year_built is None:
+        ym = YEAR_BUILT_RE.search(notes)
+        if ym:
+            year_built = int(ym.group("y"))
+            assumptions.append(f"Year built inferred from notes: {year_built}")
+
+    plot_area_sqm = form.plot_area_sqm
+    if plot_area_sqm is None:
+        pm = PLOT_AREA_RE.search(notes)
+        if pm:
+            plot_area_sqm = float(pm.group("n"))
+            assumptions.append(f"Plot area inferred from notes: {plot_area_sqm:g} m²")
+
+    living_area_sqm = form.living_area_sqm
+    if living_area_sqm is None:
+        lm = LIVING_AREA_RE.search(notes)
+        if lm:
+            living_area_sqm = float(lm.group("n"))
+            assumptions.append(f"Living area inferred from notes: {living_area_sqm:g} m²")
 
     extras: list[str] = []
     if form.landmark:
@@ -235,16 +313,18 @@ def extract_facts(
         price_period=form.price_period or "month",
         furnished=furnished,
         pool=pool if pool is not None else False,
-        jacuzzi=form.jacuzzi,
-        garden=form.garden,
-        parking=form.parking,
-        balcony=form.balcony,
-        kitchen=form.kitchen,
-        pets_allowed=form.pets_allowed,
-        year_built=form.year_built,
-        plot_area_sqm=form.plot_area_sqm,
+        jacuzzi=jacuzzi,
+        garden=garden,
+        parking=parking,
+        balcony=balcony,
+        kitchen=kitchen,
+        pets_allowed=pets_allowed,
+        year_built=year_built,
+        plot_area_sqm=plot_area_sqm,
+        living_area_sqm=living_area_sqm,
         landmark=form.landmark,
         listing_code=form.listing_code,
+        source_was_rwf=source_was_rwf,
         extras=extras,
         raw_notes_summary=(notes[:500] if notes else None),
     )

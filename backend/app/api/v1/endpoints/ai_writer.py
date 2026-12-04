@@ -144,6 +144,7 @@ async def generate_listing_copy(
             previous_output=body.previous_output,
             previous_style_tag=body.previous_style_tag,
             append_id_to_card_title=body.append_id_to_card_title,
+            regenerate_sections=list(body.regenerate_sections or []),
         )
     except Exception as exc:  # noqa: BLE001
         raise _http_from_runtime(exc) from exc
