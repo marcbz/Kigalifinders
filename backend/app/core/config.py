@@ -98,7 +98,7 @@ class Settings(BaseSettings):
     GOOGLE_AI_API_KEY: str = ""  # alias for GEMINI_API_KEY
     GROQ_API_KEY: str = ""
     ANTHROPIC_API_KEY: str = ""
-    # Leave empty to use the provider default (gemini-2.0-flash / llama-3.3-70b / claude-sonnet-5-5)
+    # Leave empty to use the provider default (gemini-3.8-flash / llama-3.3-70b / claude-sonnet-5-5)
     AI_WRITER_MODEL: str = ""
     AI_WRITER_TIMEOUT_SECONDS: int = 90
     AI_WRITER_MAX_RETRIES: int = 2

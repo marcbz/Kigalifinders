@@ -126,7 +126,10 @@ async def _gemini_json(*, system: str, user: str, max_tokens: int) -> tuple[dict
         raise LLMError("GEMINI_API_KEY is not set.")
     model = (settings.AI_WRITER_MODEL or "").strip()
     if not model or model.startswith("claude") or "llama" in model.lower():
-        model = "gemini-2.0-flash"
+        model = "gemini-3.8-flash"
+    # Retired Google ids still sitting in env — remap automatically
+    if model in ("gemini-2.0-flash", "gemini-2.0-flash-001", "gemini-1.5-flash", "gemini-1.5-pro"):
+        model = "gemini-3.8-flash"
     timeout = float(settings.AI_WRITER_TIMEOUT_SECONDS or 90)
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
