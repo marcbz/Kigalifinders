@@ -90,6 +90,13 @@ class Settings(BaseSettings):
 
     RATE_LIMIT: str = "100/minute"
 
+    # AI Writing Assistant (Anthropic — server only; never expose to the browser)
+    ANTHROPIC_API_KEY: str = ""
+    AI_WRITER_MODEL: str = "claude-sonnet-5-5"
+    AI_WRITER_TIMEOUT_SECONDS: int = 90
+    AI_WRITER_MAX_RETRIES: int = 2
+    AI_WRITER_RATE_LIMIT: str = "20/minute"
+
     @property
     def cors_origins_list(self) -> List[str]:
         return _parse_origins(self.CORS_ORIGINS)

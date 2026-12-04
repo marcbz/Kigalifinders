@@ -424,6 +424,8 @@ async def create_property(
         bathrooms=data.bathrooms,
         area_sqm=data.area_sqm,
         lot_size_sqm=data.lot_size_sqm,
+        year_built=data.year_built,
+        listing_code=(data.listing_code.strip().upper() if data.listing_code and data.listing_code.strip() else None),
         district_id=data.district_id,
         neighborhood_id=data.neighborhood_id,
         property_type_id=primary_type_id,

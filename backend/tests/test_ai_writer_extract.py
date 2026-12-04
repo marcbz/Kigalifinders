@@ -1,0 +1,106 @@
+"""Acceptance tests for rule-based extract (conflicts) — no Anthropic required."""
+
+from __future__ import annotations
+
+from app.services.ai_writer.contracts import AiWriterFormSnapshot
+from app.services.ai_writer.extract import extract_facts
+from app.services.ai_writer.listing_code import _prefix_for
+from app.services.ai_writer.validator import validate_listing_code
+
+
+def _form(**overrides) -> AiWriterFormSnapshot:
+    base = dict(
+        listing_type="rent",
+        property_type="Apartment",
+        neighborhood="Kimironko",
+        district="Gasabo",
+        bedrooms=3,
+        bathrooms=2,
+        price=900,
+        currency="USD",
+        furnished=False,
+        pool=False,
+        raw_notes="",
+    )
+    base.update(overrides)
+    return AiWriterFormSnapshot(**base)
+
+
+def test_furnished_conflict_form_no_notes_yes():
+    result = extract_facts(
+        _form(furnished=False, raw_notes="Beautiful fully furnished apartment in Kimironko")
+    )
+    assert result.needs_confirmation
+    assert any(c.field == "furnished" for c in result.conflicts)
+    # Must not silently set furnished=True
+    assert result.facts.furnished is False or any(c.field == "furnished" for c in result.conflicts)
+
+
+def test_furnished_resolved_by_confirmation():
+    result = extract_facts(
+        _form(furnished=False, raw_notes="fully furnished"),
+        confirmations={"furnished": True},
+    )
+    assert not any(c.field == "furnished" for c in result.conflicts)
+    assert result.facts.furnished is True
+
+
+def test_price_currency_mismatch_900000_usd_vs_900k():
+    result = extract_facts(
+        _form(price=900_000, currency="USD", raw_notes="Rent 900k per month near market")
+    )
+    assert result.needs_confirmation
+    assert any(c.field == "price" for c in result.conflicts)
+
+
+def test_fractional_bathrooms_flagged():
+    result = extract_facts(_form(raw_notes="Spacious flat with 2.5 bathrooms and balcony"))
+    assert any(c.field == "bathrooms" for c in result.conflicts)
+    confirmed = extract_facts(
+        _form(raw_notes="Spacious flat with 2.5 bathrooms"),
+        confirmations={"bathrooms": 2},
+    )
+    assert confirmed.facts.bathrooms == 2
+    assert not any(c.field == "bathrooms" for c in confirmed.conflicts)
+
+
+def test_pool_table_keeps_pool_no():
+    result = extract_facts(
+        _form(pool=False, raw_notes="Living room has a pool table and TV")
+    )
+    assert result.facts.pool is False
+    assert not any(c.field == "pool" and "swimming" in (c.message or "").lower() for c in result.conflicts)
+
+    conflicted = extract_facts(
+        _form(pool=True, raw_notes="Nice billiards room for guests")
+    )
+    assert any(c.field == "pool" for c in conflicted.conflicts)
+
+
+def test_listing_code_pattern_and_prefix():
+    assert validate_listing_code("S22A")
+    assert validate_listing_code("N30B")
+    prefix = _prefix_for()
+    assert prefix[0].isalpha()
+    assert prefix[1:].isdigit()
+
+
+def test_regenerate_picks_different_style_tag():
+    from app.services.ai_writer.generate import _pick_style
+    from app.services.ai_writer.schema import STYLE_TAGS
+
+    prev = "family_practical"
+    nxt = _pick_style(None, prev)
+    assert nxt in STYLE_TAGS
+    assert nxt != prev
+    assert _pick_style("quick_facts", "quick_facts") != "quick_facts"
+
+
+def test_sanitize_strips_script_tags():
+    from app.services.ai_writer.sanitize import sanitize_description_markdown
+
+    dirty = 'Hello <script>alert(1)</script> world [x](javascript:alert(1))'
+    clean = sanitize_description_markdown(dirty)
+    assert "<script" not in clean.lower()
+    assert "javascript:" not in clean.lower()
+    assert "Hello" in clean

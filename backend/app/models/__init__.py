@@ -304,6 +304,8 @@ class Property(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(300), unique=True, index=True, nullable=False)
+    # Public listing code e.g. S22A — separate from CRM crm_ref. Nullable for legacy rows.
+    listing_code: Mapped[str | None] = mapped_column(String(4), unique=True, index=True)
     description: Mapped[str | None] = mapped_column(Text)
     short_description: Mapped[str | None] = mapped_column(String(500))
 
@@ -1197,4 +1199,28 @@ class CrmActivity(Base):
     landlord_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), _crm_fk("crm_landlords"), index=True)
     lead_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), _crm_fk("crm_leads"), index=True)
     deal_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), _crm_fk("crm_deals"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class AiWriterGeneration(Base):
+    """Admin-only history of AI writer extract/generate runs. Nothing auto-applies to the form."""
+
+    __tablename__ = "ai_writer_generations"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    property_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("properties.id", ondelete="SET NULL"), index=True
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    step: Mapped[str] = mapped_column(String(40), default="generate")  # extract | titles | generate | regenerate
+    style_tag: Mapped[str | None] = mapped_column(String(60), index=True)
+    inputs: Mapped[dict | None] = mapped_column(JSONB)
+    outputs: Mapped[dict | None] = mapped_column(JSONB)
+    offered_links: Mapped[list | None] = mapped_column(JSONB)
+    tokens_in: Mapped[int | None] = mapped_column(Integer)
+    tokens_out: Mapped[int | None] = mapped_column(Integer)
+    cost_usd: Mapped[float | None] = mapped_column(Float)
+    model_name: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

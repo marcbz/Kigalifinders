@@ -137,6 +137,7 @@ class PropertyDetail(PropertyListItem):
     description: Optional[str] = None
     address: Optional[str] = None
     year_built: Optional[int] = None
+    listing_code: Optional[str] = None
     parking_spaces: Optional[int] = None
     floors: Optional[int] = None
     virtual_tour_url: Optional[str] = None
@@ -184,6 +185,8 @@ class PropertyCreate(BaseModel):
     bathrooms: Optional[int] = None
     area_sqm: Optional[float] = None
     lot_size_sqm: Optional[float] = None
+    year_built: Optional[int] = None
+    listing_code: Optional[str] = None
     district_id: Optional[UUID] = None
     neighborhood_id: Optional[UUID] = None
     property_type_id: Optional[UUID] = None
@@ -231,6 +234,8 @@ class PropertyUpdate(BaseModel):
     bathrooms: Optional[int] = None
     area_sqm: Optional[float] = None
     lot_size_sqm: Optional[float] = None
+    year_built: Optional[int] = None
+    listing_code: Optional[str] = None
     district_id: Optional[UUID] = None
     neighborhood_id: Optional[UUID] = None
     property_type_id: Optional[UUID] = None

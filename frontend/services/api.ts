@@ -105,6 +105,8 @@ export interface PropertyCreatePayload {
   bathrooms?: number;
   area_sqm?: number;
   lot_size_sqm?: number;
+  year_built?: number;
+  listing_code?: string;
   district_id?: string;
   neighborhood_id?: string;
   property_type_id?: string;
@@ -340,4 +342,22 @@ export const adminService = {
   redirectClicks: (id: string, limit = 50) =>
     api.get(`/admin/redirects/${id}/clicks`, { params: { limit } }).then((r) => r.data),
   redirectStats: (id: string) => api.get(`/admin/redirects/${id}/stats`).then((r) => r.data),
+};
+
+/** AI Writing Assistant — needs ANTHROPIC_API_KEY on the backend only. */
+export const aiWriterService = {
+  status: () => api.get<{ anthropic_configured: boolean }>("/admin/ai-writer/status").then((r) => r.data),
+  extract: (body: Record<string, unknown>) =>
+    api.post("/admin/ai-writer/extract", body).then((r) => r.data),
+  titles: (body: Record<string, unknown>) =>
+    api.post("/admin/ai-writer/titles", body, { timeout: 120_000 }).then((r) => r.data),
+  generate: (body: Record<string, unknown>) =>
+    api.post("/admin/ai-writer/generate", body, { timeout: 180_000 }).then((r) => r.data),
+  getSettings: () => api.get("/admin/ai-writer/settings").then((r) => r.data),
+  saveSettings: (body: Record<string, unknown>) =>
+    api.put("/admin/ai-writer/settings", body).then((r) => r.data),
+  history: (params?: { property_id?: string; limit?: number; all_users?: boolean }) =>
+    api.get("/admin/ai-writer/history", { params }).then((r) => r.data),
+  linkAudit: () =>
+    api.post("/admin/ai-writer/link-audit", null, { timeout: 300_000 }).then((r) => r.data),
 };

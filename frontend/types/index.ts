@@ -58,6 +58,7 @@ export interface PropertyDetail extends PropertyListItem {
   description?: string;
   address?: string;
   year_built?: number;
+  listing_code?: string;
   parking_spaces?: number;
   floors?: number;
   virtual_tour_url?: string;

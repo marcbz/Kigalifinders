@@ -149,6 +149,7 @@ class PropertyRepository:
             description=prop.description,
             address=prop.address,
             year_built=prop.year_built,
+            listing_code=getattr(prop, "listing_code", None),
             parking_spaces=prop.parking_spaces,
             floors=prop.floors,
             virtual_tour_url=prop.virtual_tour_url,

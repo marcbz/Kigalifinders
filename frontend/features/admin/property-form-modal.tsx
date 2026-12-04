@@ -21,6 +21,7 @@ import {
   loadAdminDraft,
   saveAdminDraft,
 } from "@/lib/admin-drafts";
+import { AiWriterPanel } from "@/features/admin/ai-writer-panel";
 
 interface PropertyFormModalProps {
   property?: PropertyListItem | null;
@@ -51,6 +52,8 @@ const defaultForm = {
   bathrooms: "",
   area_sqm: "",
   lot_size_sqm: "",
+  year_built: "",
+  listing_code: "",
   district_id: "",
   neighborhood_id: "",
   realtor_name: "",
@@ -140,6 +143,8 @@ function formFromProperty(
       bathrooms: property.bathrooms != null ? String(property.bathrooms) : "",
       area_sqm: property.area_sqm != null ? String(property.area_sqm) : "",
       lot_size_sqm: property.lot_size_sqm != null ? String(property.lot_size_sqm) : "",
+      year_built: detail?.year_built != null ? String(detail.year_built) : "",
+      listing_code: detail?.listing_code || "",
       district_id: String(detail?.district_id || property.district_id || ""),
       neighborhood_id: String(detail?.neighborhood_id || property.neighborhood_id || ""),
       property_type_ids:
@@ -398,6 +403,8 @@ export function PropertyFormModal({ property, open, onClose }: PropertyFormModal
       bathrooms: form.bathrooms ? parseInt(form.bathrooms) : undefined,
       area_sqm: form.area_sqm ? parseFloat(form.area_sqm) : undefined,
       lot_size_sqm: form.lot_size_sqm ? parseFloat(form.lot_size_sqm) : undefined,
+      year_built: form.year_built ? parseInt(form.year_built, 10) : undefined,
+      listing_code: form.listing_code.trim() || undefined,
       district_id: form.district_id || undefined,
       neighborhood_id: form.neighborhood_id || undefined,
       property_type_ids: form.property_type_ids.length ? form.property_type_ids : undefined,
@@ -562,6 +569,14 @@ export function PropertyFormModal({ property, open, onClose }: PropertyFormModal
                 onChange={(e) => setForm({ ...form, slug: e.target.value })}
               />
             </div>
+            <AiWriterPanel
+              form={form}
+              propertyId={property?.id}
+              districts={districts as { id: string; name: string }[]}
+              neighborhoods={neighborhoods as { id: string; name: string }[]}
+              propertyTypes={propertyTypes as { id: string; name: string }[]}
+              onApply={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+            />
             <div>
               <label className="text-xs font-semibold text-gray-500">LISTING TYPE</label>
               <select className="lux-input mt-1" value={form.listing_type} onChange={(e) => setForm({ ...form, listing_type: e.target.value })}>
@@ -738,6 +753,29 @@ export function PropertyFormModal({ property, open, onClose }: PropertyFormModal
             <div>
               <label className="text-xs font-semibold text-gray-500">BATHROOMS</label>
               <input type="number" min="0" className="lux-input mt-1" value={form.bathrooms} onChange={(e) => setForm({ ...form, bathrooms: e.target.value })} />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-500">YEAR BUILT</label>
+              <input
+                type="number"
+                min="1900"
+                max="2100"
+                className="lux-input mt-1"
+                placeholder="e.g. 2026"
+                value={form.year_built}
+                onChange={(e) => setForm({ ...form, year_built: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-gray-500">LISTING CODE</label>
+              <input
+                className="lux-input mt-1"
+                placeholder="e.g. S22A (auto from AI writer)"
+                maxLength={4}
+                value={form.listing_code}
+                onChange={(e) => setForm({ ...form, listing_code: e.target.value.toUpperCase() })}
+              />
+              <p className="text-xs text-gray-400 mt-1">Optional. AI writer allocates one if empty (S22A style).</p>
             </div>
             <YesNoField label="PARKING" value={form.has_parking} onChange={(v) => setForm({ ...form, has_parking: v })} />
             <YesNoField label="JACUZZI" value={form.has_jacuzzi} onChange={(v) => setForm({ ...form, has_jacuzzi: v })} />
