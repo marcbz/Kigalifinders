@@ -4,10 +4,13 @@
   "installCommand": "npm install --legacy-peer-deps",
   "buildCommand": "npm run build",
   "regions": ["cdg1"],
-  "rewrites": [
+  "headers": [
     {
       "source": "/.well-known/apple-developer-merchantid-domain-association",
-      "destination": "https://whop.com/.well-known/apple-platform-integrator/apple-developer-merchantid-domain-association"
+      "headers": [
+        { "key": "Content-Type", "value": "application/octet-stream" },
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
     }
   ]
 }
