@@ -4,6 +4,8 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { CheckCircle2, Lock, ShieldCheck, Sparkles, X } from "lucide-react";
 import { WhopCheckout } from "@/components/booking/whop-checkout";
 import { Button } from "@/components/ui/button";
+import { warmWhopCheckout } from "@/lib/whop-preload";
+
 
 const BENEFITS = [
   {
@@ -34,7 +36,14 @@ export function BookMeetingPage({ returnUrl }: BookMeetingPageProps) {
 
   const close = useCallback(() => setOpen(false), []);
   const openCheckout = useCallback(() => setOpen(true), []);
+  const warmCheckout = useCallback(() => {
+    void warmWhopCheckout();
+  }, []);
 
+  // Start Whop SDK fetch while the visitor reads the page (before modal open).
+  useEffect(() => {
+    warmCheckout();
+  }, [warmCheckout]);
 
   useEffect(() => {
     if (!open) return;
@@ -137,6 +146,9 @@ export function BookMeetingPage({ returnUrl }: BookMeetingPageProps) {
             size="lg"
             className="rounded-full px-10 text-base shadow-lg shadow-gold-500/20"
             onClick={openCheckout}
+            onMouseEnter={warmCheckout}
+            onFocus={warmCheckout}
+            onTouchStart={warmCheckout}
           >
             Reserve My Meeting Now!!
           </Button>

@@ -5,6 +5,8 @@ import { CheckCircle2, Lock, ShieldCheck, X } from "lucide-react";
 import { WhopCheckout } from "@/components/booking/whop-checkout";
 import { Button } from "@/components/ui/button";
 import { WHOP_SERVICE_PAYMENT_PLAN } from "@/lib/site-defaults";
+import { warmWhopCheckout } from "@/lib/whop-preload";
+
 
 const INCLUDES = [
   "Dedicated support from the Kigali Rent team",
@@ -26,6 +28,13 @@ export function ServicePaymentPage({
 
   const close = useCallback(() => setOpen(false), []);
   const openCheckout = useCallback(() => setOpen(true), []);
+  const warmCheckout = useCallback(() => {
+    void warmWhopCheckout();
+  }, []);
+
+  useEffect(() => {
+    warmCheckout();
+  }, [warmCheckout]);
 
   useEffect(() => {
     if (!open) return;
@@ -99,6 +108,9 @@ export function ServicePaymentPage({
             size="lg"
             className="rounded-full px-10 text-base shadow-lg shadow-gold-500/20"
             onClick={openCheckout}
+            onMouseEnter={warmCheckout}
+            onFocus={warmCheckout}
+            onTouchStart={warmCheckout}
           >
             Pay $200 Now
           </Button>

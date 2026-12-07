@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BookMeetingPage } from "@/components/booking/book-meeting-page";
+import { WhopPreloadHints } from "@/components/booking/whop-preload-hints";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://kigalirent.com";
 
@@ -14,5 +15,10 @@ export const metadata: Metadata = {
 export default function BookPage() {
   const returnUrl = `${siteUrl}/book?status=complete`;
 
-  return <BookMeetingPage returnUrl={returnUrl} />;
+  return (
+    <>
+      <WhopPreloadHints />
+      <BookMeetingPage returnUrl={returnUrl} />
+    </>
+  );
 }

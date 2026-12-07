@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ServicePaymentPage } from "@/components/booking/service-payment-page";
+import { WhopPreloadHints } from "@/components/booking/whop-preload-hints";
 import { WHOP_SERVICE_PAYMENT_PLAN } from "@/lib/site-defaults";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://kigalirent.com";
@@ -13,5 +14,10 @@ export const metadata: Metadata = {
 export default function ServicePayPage() {
   const returnUrl = `${siteUrl}/pay?status=complete`;
 
-  return <ServicePaymentPage returnUrl={returnUrl} plan={WHOP_SERVICE_PAYMENT_PLAN} />;
+  return (
+    <>
+      <WhopPreloadHints />
+      <ServicePaymentPage returnUrl={returnUrl} plan={WHOP_SERVICE_PAYMENT_PLAN} />
+    </>
+  );
 }
