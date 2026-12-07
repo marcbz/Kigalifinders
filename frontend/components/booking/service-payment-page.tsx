@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
-import { CheckCircle2, Lock, ShieldCheck, X } from "lucide-react";
-import { WhopCheckout } from "@/components/booking/whop-checkout";
+import { useCallback, useState } from "react";
+import { CheckCircle2, Lock, ShieldCheck } from "lucide-react";
+import { WhopCheckoutModal } from "@/components/booking/whop-checkout-modal";
 import { Button } from "@/components/ui/button";
 import { WHOP_SERVICE_PAYMENT_PLAN } from "@/lib/site-defaults";
 import { warmWhopCheckout } from "@/lib/whop-preload";
-
 
 const INCLUDES = [
   "Dedicated support from the Kigali Rent team",
@@ -24,34 +23,12 @@ export function ServicePaymentPage({
   plan = WHOP_SERVICE_PAYMENT_PLAN,
 }: ServicePaymentPageProps) {
   const [open, setOpen] = useState(false);
-  const titleId = useId();
+  const [preferMount, setPreferMount] = useState(false);
 
-  const close = useCallback(() => setOpen(false), []);
-  const openCheckout = useCallback(() => setOpen(true), []);
   const warmCheckout = useCallback(() => {
     void warmWhopCheckout();
+    setPreferMount(true);
   }, []);
-
-  useEffect(() => {
-    warmCheckout();
-  }, [warmCheckout]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, close]);
 
   return (
     <div className="relative overflow-hidden py-16 px-6">
@@ -107,7 +84,10 @@ export function ServicePaymentPage({
             type="button"
             size="lg"
             className="rounded-full px-10 text-base shadow-lg shadow-gold-500/20"
-            onClick={openCheckout}
+            onClick={() => {
+              warmCheckout();
+              setOpen(true);
+            }}
             onMouseEnter={warmCheckout}
             onFocus={warmCheckout}
             onTouchStart={warmCheckout}
@@ -130,42 +110,14 @@ export function ServicePaymentPage({
         </div>
       </div>
 
-      {open ? (
-        <div
-          className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-6"
-          role="presentation"
-        >
-          <button
-            type="button"
-            className="absolute inset-0 bg-navy-900/70 backdrop-blur-sm"
-            aria-label="Close checkout"
-            onClick={close}
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            className="relative z-10 w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-navy-900 shadow-2xl border border-gray-100 dark:border-navy-700"
-          >
-            <div className="sticky top-0 z-10 relative flex items-center justify-center border-b border-gray-100 dark:border-navy-700 bg-white/95 dark:bg-navy-900/95 backdrop-blur px-12 py-4">
-              <p id={titleId} className="font-serif text-xl font-bold text-navy-800 dark:text-white text-center">
-                Complete Your Payment
-              </p>
-              <button
-                type="button"
-                onClick={close}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-navy-800 hover:text-navy-800 dark:hover:text-white"
-                aria-label="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-4 sm:p-5">
-              <WhopCheckout plan={plan} returnUrl={returnUrl} className="min-h-[420px] w-full" />
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <WhopCheckoutModal
+        title="Complete Your Payment"
+        returnUrl={returnUrl}
+        plan={plan}
+        open={open}
+        onOpenChange={setOpen}
+        preferMount={preferMount}
+      />
     </div>
   );
 }
