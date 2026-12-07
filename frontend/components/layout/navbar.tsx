@@ -58,28 +58,30 @@ export function Navbar({ bookingUrl }: NavbarProps) {
             ))}
           </div>
 
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-3 shrink-0">
-            {/* Keep currency/theme out of the tight mobile bar so List stays fully visible. */}
+          <div className="ml-auto flex items-center gap-1 sm:gap-3 shrink-0">
+            {/* Keep currency/theme out of the tight mobile bar so CTAs stay fully visible. */}
             <div className="hidden sm:block">
               <CurrencyToggle />
             </div>
             <div className="hidden sm:block">
               <ThemeToggle />
             </div>
-            <Button asChild className="rounded-full shadow-sm h-9 px-3 sm:h-9 sm:px-4" size="sm">
-              <Link href="/list-your-property" aria-label="List your property" className="gap-1.5">
+            <Button asChild className="rounded-full shadow-sm h-9 px-2.5 sm:px-4" size="sm">
+              <Link href="/list-your-property" aria-label="List your property" className="gap-1 sm:gap-1.5">
                 <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span className="whitespace-nowrap text-xs sm:text-sm">List property</span>
+                <span className="whitespace-nowrap text-[11px] sm:text-sm">List property</span>
               </Link>
             </Button>
-            {bookingUrl && (
-              <Button asChild className="hidden md:inline-flex rounded-full" size="sm" variant="navy">
-                <BookingLink href={bookingUrl}>
-                  <CalendarCheck className="w-4 h-4" />
-                  Book Visit
-                </BookingLink>
-              </Button>
-            )}
+            <Button asChild className="rounded-full shadow-sm h-9 px-2.5 sm:px-4" size="sm" variant="navy">
+              <BookingLink
+                href={bookingUrl || "/book"}
+                aria-label="Book a visit"
+                className="gap-1 sm:gap-1.5"
+              >
+                <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="whitespace-nowrap text-[11px] sm:text-sm">Book visit</span>
+              </BookingLink>
+            </Button>
             <button
               className="lg:hidden text-navy-800 dark:text-white p-1.5 shrink-0"
               onClick={() => setMobileOpen(true)}
@@ -114,6 +116,12 @@ export function Navbar({ bookingUrl }: NavbarProps) {
               List your property
             </Link>
           </Button>
+          <Button asChild className="rounded-full w-full mb-2" size="lg" variant="navy">
+            <BookingLink href={bookingUrl || "/book"} onClick={() => setMobileOpen(false)}>
+              <CalendarCheck className="w-5 h-5" />
+              Book a visit
+            </BookingLink>
+          </Button>
           {navLinks.map((link) => (
             <Link
               key={link.href}
@@ -124,13 +132,6 @@ export function Navbar({ bookingUrl }: NavbarProps) {
               {link.label}
             </Link>
           ))}
-          {bookingUrl && (
-            <Button asChild className="rounded-full mt-4 btn-outline-white border-2">
-              <BookingLink href={bookingUrl} onClick={() => setMobileOpen(false)}>
-                Book Visit
-              </BookingLink>
-            </Button>
-          )}
         </nav>
       </div>
     </>
