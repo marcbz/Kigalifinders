@@ -369,45 +369,6 @@ export function AiWriterPanel({
     setError("");
   }
 
-  /** Fill amenity / size / code fields on the property form from extracted facts (empty fields only). */
-  function applyFactsToForm({ overwrite = false }: { overwrite?: boolean } = {}) {
-    const facts = extract?.facts;
-    if (!facts) return;
-    const patch: Partial<FormLike> = {};
-    const setIf = (key: keyof FormLike, value: string | undefined) => {
-      if (value == null || value === "") return;
-      if (!overwrite && !isBlank(form[key])) return;
-      patch[key] = value as never;
-    };
-
-    setIf("is_furnished_yn", ynToForm(facts.furnished));
-    setIf("has_pool", ynToForm(facts.pool));
-    setIf("has_jacuzzi", ynToForm(facts.jacuzzi));
-    setIf("has_garden", ynToForm(facts.garden));
-    setIf("has_parking", ynToForm(facts.parking));
-    setIf("has_balcony", ynToForm(facts.balcony));
-    setIf("has_kitchen", ynToForm(facts.kitchen));
-    setIf("pets_allowed", ynToForm(facts.pets_allowed));
-    setIf("bedrooms", facts.bedrooms != null ? String(facts.bedrooms) : undefined);
-    setIf("bathrooms", facts.bathrooms != null ? String(facts.bathrooms) : undefined);
-    setIf("year_built", facts.year_built != null ? String(facts.year_built) : undefined);
-    setIf("listing_code", facts.listing_code ? String(facts.listing_code) : undefined);
-    setIf("lot_size_sqm", facts.plot_area_sqm != null ? String(facts.plot_area_sqm) : undefined);
-    setIf("area_sqm", facts.living_area_sqm != null ? String(facts.living_area_sqm) : undefined);
-
-    if (!Object.keys(patch).length) {
-      setError("No empty amenity/size fields to fill — enable overwrite or fill more facts in notes.");
-      return;
-    }
-    const prev: Partial<FormLike> = {};
-    (Object.keys(patch) as (keyof FormLike)[]).forEach((k) => {
-      prev[k] = form[k] as never;
-    });
-    setUndoStack((s) => [...s, prev]);
-    onApply(patch);
-    setError("");
-  }
-
   function undoLast() {
     const last = undoStack[undoStack.length - 1];
     if (!last) return;
