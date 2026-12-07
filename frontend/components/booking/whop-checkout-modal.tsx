@@ -17,9 +17,9 @@ interface WhopCheckoutModalProps {
 }
 
 /**
- * Pre-mounts the Whop checkout (with real size, off-screen) so card iframes
- * and the checkout session warm up before the visitor opens the popup.
- * Stays mounted after close so reopen is instant.
+ * Pre-mounts Whop checkout IN the viewport (visually hidden).
+ * Off-screen mounts get iframe-throttled by browsers, which made card fields
+ * sit on skeletons for 20s+ until the modal opened.
  */
 export function WhopCheckoutModal({
   title,
@@ -37,34 +37,16 @@ export function WhopCheckoutModal({
     setMounted(true);
   }, []);
 
-  // Warm SDK immediately; mount the live checkout shortly after (or on idle).
+  // Warm SDK + mount checkout quickly so Stripe card iframes start in-viewport.
   useEffect(() => {
     void warmWhopCheckout();
-
-    let idleId: number | undefined;
-    let timerId: ReturnType<typeof setTimeout> | undefined;
-
-    const mount = () => setMounted(true);
-
-    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-      idleId = window.requestIdleCallback(mount, { timeout: 1200 });
-    } else {
-      timerId = setTimeout(mount, 600);
-    }
-
-    return () => {
-      if (idleId != null && "cancelIdleCallback" in window) {
-        window.cancelIdleCallback(idleId);
-      }
-      if (timerId != null) clearTimeout(timerId);
-    };
+    const timerId = window.setTimeout(() => setMounted(true), 250);
+    return () => window.clearTimeout(timerId);
   }, []);
 
-  // Open or CTA intent → mount immediately (don't wait for idle).
   useEffect(() => {
     if (open || preferMount) ensureMounted();
   }, [open, preferMount, ensureMounted]);
-
 
   useEffect(() => {
     if (!open) return;
@@ -93,8 +75,8 @@ export function WhopCheckoutModal({
         "fixed",
         open
           ? "inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-6"
-          // Keep real width/height off-screen so Whop card iframes actually initialize.
-          : "left-[-10000px] top-0 z-[-1] w-[min(100vw,32rem)] min-h-[640px] overflow-hidden opacity-0 pointer-events-none",
+          // Stay in the viewport so payment iframes are not deferred by the browser.
+          : "bottom-0 right-0 z-[-1] w-[min(100vw,28rem)] h-[640px] overflow-hidden opacity-[0.01] pointer-events-none",
       )}
       aria-hidden={!open}
     >
@@ -115,7 +97,7 @@ export function WhopCheckoutModal({
           "relative z-10 w-full sm:max-w-lg bg-white dark:bg-navy-900 shadow-2xl border border-gray-100 dark:border-navy-700",
           open
             ? "max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl"
-            : "min-h-[640px] overflow-hidden rounded-2xl",
+            : "h-full overflow-hidden rounded-2xl",
         )}
       >
         <div
