@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Building2, CalendarCheck, Menu, X } from "lucide-react";
+import { CalendarCheck, Menu, X } from "lucide-react";
 import { BookingLink } from "@/components/booking/booking-link";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -67,12 +67,6 @@ export function Navbar({ bookingUrl }: NavbarProps) {
               <ThemeToggle />
             </div>
             <Button asChild className="rounded-full shadow-sm h-9 px-2.5 sm:px-4" size="sm">
-              <Link href="/list-your-property" aria-label="List your property" className="gap-1 sm:gap-1.5">
-                <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span className="whitespace-nowrap text-[11px] sm:text-sm">List property</span>
-              </Link>
-            </Button>
-            <Button asChild className="rounded-full shadow-sm h-9 px-2.5 sm:px-4" size="sm" variant="navy">
               <BookingLink
                 href={bookingUrl || "/book"}
                 aria-label="Book a visit"
@@ -111,12 +105,6 @@ export function Navbar({ bookingUrl }: NavbarProps) {
         </div>
         <nav className="flex flex-col gap-5 text-lg">
           <Button asChild className="rounded-full w-full mb-2" size="lg">
-            <Link href="/list-your-property" onClick={() => setMobileOpen(false)}>
-              <Building2 className="w-5 h-5" />
-              List your property
-            </Link>
-          </Button>
-          <Button asChild className="rounded-full w-full mb-2" size="lg" variant="navy">
             <BookingLink href={bookingUrl || "/book"} onClick={() => setMobileOpen(false)}>
               <CalendarCheck className="w-5 h-5" />
               Book a visit
