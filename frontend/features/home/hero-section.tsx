@@ -1,13 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarCheck, Home } from "lucide-react";
-import { BookingLink } from "@/components/booking/booking-link";
+import { Home } from "lucide-react";
 import {
   DEFAULT_HERO_IMAGE,
   DEFAULT_HERO_IMAGE_MOBILE,
   resolveHeroImage,
 } from "@/lib/hero-image";
-import { SITE_BOOKING_URL } from "@/lib/site-defaults";
 import { HeroAnimatedTitleLine } from "@/features/home/hero-animated-title";
 
 
@@ -15,9 +13,7 @@ interface HeroCopyProps {
   tagline?: string;
   title?: string;
   subtitle?: string;
-  ctaPrimary?: string;
   ctaSecondary?: string;
-  bookingUrl?: string;
 }
 
 interface HeroProps extends HeroCopyProps {
@@ -29,9 +25,7 @@ export function HeroSection({
   title,
   subtitle,
   backgroundImage,
-  ctaPrimary,
   ctaSecondary,
-  bookingUrl,
 }: HeroProps) {
   const displayBg = resolveHeroImage(backgroundImage) || DEFAULT_HERO_IMAGE;
   const isLocalHero = displayBg.startsWith("/images/hero-kigali");
@@ -41,9 +35,7 @@ export function HeroSection({
   const displaySubtitle =
     subtitle ||
     "We know what housing costs in Kigali, where to live, what neighborhoods are like, and what is actually available.";
-  const displayCtaPrimary = ctaPrimary || "Book a Visit";
   const displayCtaSecondary = ctaSecondary || "Browse Rentals";
-  const displayBookingUrl = bookingUrl || SITE_BOOKING_URL;
   const titleParts = displayTitle.split("Dream Home");
   const useAnimatedIntro = titleParts.length > 1;
 
@@ -83,48 +75,40 @@ export function HeroSection({
       <div className="absolute inset-0 bg-[rgba(6,19,43,0.79)]" aria-hidden />
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 py-14 w-full">
-        <div className="max-w-3xl">
-          <div className="flex items-center gap-3 mb-6">
+        <div className="max-w-3xl mx-auto text-center md:mx-0 md:text-left">
+          <div className="flex items-center justify-center md:justify-start gap-3 mb-5">
             <span className="h-px w-12 bg-gradient-to-r from-transparent via-gold-500 to-transparent" />
-            <span className="text-gold-400 tracking-[0.3em] text-xs font-semibold">{displayTagline}</span>
+            <span className="text-gold-400 tracking-[0.3em] text-[10px] sm:text-xs font-semibold">{displayTagline}</span>
           </div>
 
           {useAnimatedIntro ? (
             <>
-              <h1 className="font-serif text-[1.85rem] sm:text-4xl md:text-5xl font-bold leading-[1.15] mb-5">
+              <h1 className="font-serif text-[1.45rem] sm:text-3xl md:text-5xl font-bold leading-[1.2] mb-4">
                 <span className="block sm:inline">
                   <HeroAnimatedTitleLine />
                 </span>
                 <span className="whitespace-nowrap"> in Kigali</span>
               </h1>
               {displaySubtitle ? (
-                <p className="text-lg md:text-xl text-gray-100 mb-10 max-w-2xl leading-relaxed">
+                <p className="text-[0.95rem] sm:text-lg md:text-xl text-gray-100 mb-8 max-w-2xl mx-auto md:mx-0 leading-relaxed">
                   {displaySubtitle}
                 </p>
               ) : null}
             </>
           ) : (
             <>
-              <h1 className="font-serif text-[1.85rem] sm:text-4xl md:text-5xl font-bold leading-[1.15] mb-5">
+              <h1 className="font-serif text-[1.45rem] sm:text-3xl md:text-5xl font-bold leading-[1.2] mb-4">
                 {displayTitle}
               </h1>
               {displaySubtitle ? (
-                <p className="text-lg md:text-xl text-gray-100 mb-10 max-w-2xl leading-relaxed">
+                <p className="text-[0.95rem] sm:text-lg md:text-xl text-gray-100 mb-8 max-w-2xl mx-auto md:mx-0 leading-relaxed">
                   {displaySubtitle}
                 </p>
               ) : null}
             </>
           )}
 
-          <div className="flex flex-wrap gap-4">
-            <BookingLink
-              href={displayBookingUrl}
-              className="btn-gold inline-flex items-center justify-center gap-2 h-12 rounded-full px-8 text-sm font-semibold"
-            >
-              <CalendarCheck className="w-5 h-5" />
-              {displayCtaPrimary}
-            </BookingLink>
-
+          <div className="flex justify-center md:justify-start">
             <Link
               href="/rentals"
               className="hero-cta-outline inline-flex h-12 rounded-full px-8 text-sm"

@@ -55,7 +55,7 @@ export function PropertyCard({ property }: PropertyCardProps) {
       </PropertyImageFrame>
 
       <div className="p-6 relative z-[2] pointer-events-none">
-        <h3 className="font-serif text-xl font-bold text-navy-800 dark:text-white mb-2 group-hover:text-gold-600 transition-colors">
+        <h3 className="font-serif text-base sm:text-lg md:text-xl font-bold text-navy-800 dark:text-white mb-2 leading-snug group-hover:text-gold-600 transition-colors">
           {property.title}
         </h3>
         <div className="text-gray-500 text-sm mb-4 flex items-center gap-1">
