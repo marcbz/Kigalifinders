@@ -18,7 +18,7 @@ export const revalidate = 120;
 export const metadata: Metadata = {
   title: "Kigali Rent | Houses for Rent & Sale in Kigali, Rwanda",
   description:
-    "Find houses for rent, furnished homes, and properties for sale in Kigali. Neighbourhood guides, real prices, and listings that are actually available.",
+    "Verified houses for rent and sale in Kigali. Listings are reviewed before publication, with clear Available, Rented and Reserved statuses and neighbourhood guides.",
   alternates: { canonical: siteUrl },
   openGraph: {
     title: "Kigali Rent | Houses for Rent & Sale in Kigali",

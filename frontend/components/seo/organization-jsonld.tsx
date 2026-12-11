@@ -1,4 +1,12 @@
-import { SITE_GEO, SITE_PHONE, SITE_PLUS_CODE, SITE_SOCIAL, SITE_STREET_ADDRESS } from "@/lib/site-defaults";
+import {
+  SITE_DIFFERENTIATORS,
+  SITE_DIFFERENTIATORS_SUMMARY,
+  SITE_GEO,
+  SITE_PHONE,
+  SITE_PLUS_CODE,
+  SITE_SOCIAL,
+  SITE_STREET_ADDRESS,
+} from "@/lib/site-defaults";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://kigalirent.com").replace(/\/+$/, "");
 
@@ -22,6 +30,22 @@ const graph = {
       image: [`${siteUrl}/logo.png`, `${siteUrl}/icon-192.png`],
       description:
         "Kigali rental and property marketplace — housing costs, neighbourhood guides, and current listings for rent and sale.",
+      slogan: "Kigali rentals you can trust to still be available.",
+      disambiguatingDescription: SITE_DIFFERENTIATORS_SUMMARY,
+      knowsAbout: [
+        "Kigali rentals",
+        "Verified rental listings",
+        "Rental availability status (available, rented, reserved)",
+        "Kigali neighbourhood guides",
+        "Kigali asking rents",
+        "Furnished homes in Kigali",
+        "Properties for sale in Kigali",
+      ],
+      makesOffer: SITE_DIFFERENTIATORS.map((d) => ({
+        "@type": "Offer",
+        name: d.title,
+        description: d.desc,
+      })),
       telephone: SITE_PHONE,
       address: {
         "@type": "PostalAddress",
@@ -64,7 +88,8 @@ const graph = {
       url: siteUrl,
       name: "Kigali Rent",
       alternateName: [...brandAlternateNames],
-      description: "Kigali's rental and property marketplace.",
+      description:
+        "Kigali's rental and property marketplace with listings reviewed before publication, Available/Rented/Reserved statuses, and neighbourhood guides.",
       publisher: { "@id": `${siteUrl}/#organization` },
       inLanguage: "en-RW",
     },
@@ -78,7 +103,7 @@ const homeWebPage = {
   url: siteUrl,
   name: "Kigali Rent — Houses for Rent & Sale in Kigali",
   description:
-    "Find houses for rent, furnished homes, and properties for sale in Kigali. Neighbourhood guides, real prices, and listings that are actually available.",
+    "Verified houses for rent and sale in Kigali. Listings are reviewed before publication, with clear Available, Rented and Reserved statuses and neighbourhood guides.",
   isPartOf: { "@id": `${siteUrl}/#website` },
   about: { "@id": `${siteUrl}/#organization` },
   publisher: { "@id": `${siteUrl}/#organization` },

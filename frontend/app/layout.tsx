@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     default: "Kigali Rent | Kigali's Rental and Property Marketplace",
     template: "%s | Kigali Rent",
   },
-  description: "Kigali housing costs, neighbourhood guides, and current rentals and homes for sale. See what is actually available with Kigali Rent.",
+  description: "Kigali rentals and homes for sale, reviewed before publication, with clear Available, Rented and Reserved statuses and neighbourhood guides. See what is actually available with Kigali Rent.",
   openGraph: {
     type: "website",
     locale: "en_RW",

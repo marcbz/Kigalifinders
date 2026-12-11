@@ -2,7 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookingLink } from "@/components/booking/booking-link";
 import { pageOpenGraph } from "@/lib/seo-metadata";
-import { SITE_ADDRESS, SITE_BOOKING_URL, SITE_HOURS, SITE_SOCIAL } from "@/lib/site-defaults";
+import {
+  SITE_ADDRESS,
+  SITE_BOOKING_URL,
+  SITE_DIFFERENTIATORS,
+  SITE_DIFFERENTIATORS_SUMMARY,
+  SITE_HOURS,
+  SITE_SOCIAL,
+} from "@/lib/site-defaults";
 
 
 export const metadata: Metadata = {
@@ -10,7 +17,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://kigalirent.com/about" },
   openGraph: pageOpenGraph({ title: "About Kigali Rent", url: "https://kigalirent.com/about" }),
   description:
-    "Kigali Rent is Kigali's rental and property marketplace — verified listings, neighbourhood guides, and published asking-rent research.",
+    "Kigali Rent is Kigali's rental and property marketplace — listings reviewed before publication, clear Available/Rented/Reserved statuses, neighbourhood guides, and published asking-rent research.",
 };
 
 export default function AboutPage() {
@@ -54,6 +61,18 @@ export default function AboutPage() {
               </Link>{" "}
               — typical asking rents, bedroom breakdowns, and methodology with sample sizes and limitations.
             </li>
+          </ul>
+
+          <h2 className="font-serif text-2xl font-bold text-navy-800 dark:text-white">
+            What makes Kigali Rent different
+          </h2>
+          <p>{SITE_DIFFERENTIATORS_SUMMARY}</p>
+          <ul className="list-disc pl-5 space-y-2">
+            {SITE_DIFFERENTIATORS.map(({ title, desc }) => (
+              <li key={title}>
+                <strong className="text-navy-800 dark:text-white">{title}:</strong> {desc}
+              </li>
+            ))}
           </ul>
 
           <h2 className="font-serif text-2xl font-bold text-navy-800 dark:text-white">Listing verification</h2>

@@ -15,6 +15,36 @@ export const WHOP_SERVICE_PAYMENT_PLAN =
 export const SITE_SERVICE_PAYMENT_URL = "/pay";
 
 
+/**
+ * What sets Kigali Rent apart. Single source of truth for the homepage, About page,
+ * FAQ, Organization JSON-LD and llms.txt so crawlers and LLMs see consistent claims.
+ */
+export const SITE_DIFFERENTIATORS = [
+  {
+    title: "Verified listings",
+    desc: "Properties are reviewed before publication.",
+  },
+  {
+    title: "Availability transparency",
+    desc: "Available, rented and reserved statuses help renters avoid wasting time.",
+  },
+  {
+    title: "Better decision-making",
+    desc: "You can distinguish properties that are still available from those already taken.",
+  },
+  {
+    title: "Neighbourhood information",
+    desc: "Neighbourhood guides and listings across Kigali, side by side.",
+  },
+  {
+    title: "Listing updates",
+    desc: "Properties that are no longer available are marked accordingly.",
+  },
+] as const;
+
+export const SITE_DIFFERENTIATORS_SUMMARY =
+  "Kigali Rent reviews properties before publication, shows clear Available, Rented and Reserved statuses so renters do not waste time on homes that are already taken, marks listings that are no longer available, and pairs listings with neighbourhood guides across Kigali.";
+
 export const SITE_SOCIAL = {
   facebook: "https://facebook.com/kigalirent",
   instagram: "https://instagram.com/kigalirent",

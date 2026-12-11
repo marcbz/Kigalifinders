@@ -1,10 +1,11 @@
 import Image from "next/image";
-import { Shield, Handshake, Headphones, MapPin, Quote, Star } from "lucide-react";
+import { Shield, Handshake, Headphones, MapPin, Quote, Star, CheckCircle2 } from "lucide-react";
 import type { Testimonial } from "@/types";
+import { SITE_DIFFERENTIATORS } from "@/lib/site-defaults";
 import { testimonialAvatarUrl } from "@/lib/testimonial-avatars";
 
 const features = [
-  { icon: Shield, title: "Verified Listings", desc: "Every property is personally inspected and verified by our team." },
+  { icon: Shield, title: "Verified Listings", desc: "Properties are reviewed before publication, and listings that are no longer available are marked accordingly." },
   { icon: Handshake, title: "Trusted Service", desc: "850+ happy clients across Rwanda and the diaspora." },
   { icon: Headphones, title: "24/7 Support", desc: "Round-the-clock assistance via WhatsApp, call, and email." },
   { icon: MapPin, title: "Neighbourhood guides", desc: "What it is like to live in Kibagabaga, Nyarutarama, Kiyovu, and the rest — written from how Kigali actually works." },
@@ -35,6 +36,19 @@ export function WhyUsSection() {
                   <p className="text-sm text-gray-400">{desc}</p>
                 </div>
               ))}
+            </div>
+            <div className="mt-12">
+              <h3 className="font-serif text-2xl font-bold mb-4">What makes Kigali Rent different</h3>
+              <ul className="space-y-3 text-sm text-gray-300">
+                {SITE_DIFFERENTIATORS.map(({ title, desc }) => (
+                  <li key={title} className="flex gap-3">
+                    <CheckCircle2 className="w-4 h-4 text-gold-500 mt-0.5 shrink-0" aria-hidden />
+                    <span>
+                      <strong className="text-white">{title}:</strong> {desc}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
           <div className="relative">
