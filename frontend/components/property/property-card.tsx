@@ -51,9 +51,6 @@ export function PropertyCard({ property }: PropertyCardProps) {
             </span>
           )}
         </div>
-        <div className="absolute bottom-3 left-3 z-10">
-          <CrmAvailabilityBadge status={publicAvailabilityStatus(property)} />
-        </div>
         <PropertyCardActions title={property.title} slug={property.slug} />
       </PropertyImageFrame>
 

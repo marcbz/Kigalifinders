@@ -178,9 +178,6 @@ export function RentalListingsSection({
                         optimizeWidth={800}
                       />
                     ) : null}
-                    <div className="absolute bottom-3 left-3">
-                      <CrmAvailabilityBadge status={publicAvailabilityStatus(p)} />
-                    </div>
                   </div>
                   <div className="p-4">
                     <h3 className="font-serif font-semibold text-navy-800 dark:text-white line-clamp-2">{p.title}</h3>
