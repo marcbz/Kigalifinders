@@ -30,6 +30,9 @@ function asRentalListings(
     district_name?: string | null;
     property_type_name?: string | null;
     is_furnished?: boolean | null;
+    crm_availability_status?: string | null;
+    crm_available?: boolean;
+    status?: string | null;
   }>,
 ): RentalListing[] {
   return listings.map((l) => ({
@@ -46,6 +49,9 @@ function asRentalListings(
     district_name: l.district_name,
     property_type_name: l.property_type_name,
     is_furnished: l.is_furnished,
+    crm_availability_status: l.crm_availability_status,
+    crm_available: l.crm_available,
+    status: l.status,
   }));
 }
 

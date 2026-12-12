@@ -31,6 +31,8 @@ export type ScoredPropertyCard = {
   data_source_kind: string;
   status: string;
   relevance_score: number;
+  crm_availability_status?: string | null;
+  crm_available?: boolean;
 };
 
 export type SearchLandingPage = {

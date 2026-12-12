@@ -15,9 +15,21 @@ export type RentalListing = {
   property_type_name?: string | null;
   is_furnished?: boolean | null;
   listing_type?: string | null;
+  crm_availability_status?: string | null;
+  crm_available?: boolean;
+  status?: string | null;
 };
 
 type FaqPair = { q: string; a: string };
+
+function rentalSchemaAvailability(listing: RentalListing): string {
+  const status = (listing.crm_availability_status || "").toUpperCase();
+  if (status === "RESERVED") return "https://schema.org/LimitedAvailability";
+  if (status === "RENTED" || status === "SOLD") return "https://schema.org/SoldOut";
+  if (status === "UNAVAILABLE") return "https://schema.org/OutOfStock";
+  if (listing.crm_available === false && status) return "https://schema.org/OutOfStock";
+  return "https://schema.org/InStock";
+}
 
 function absoluteImageUrl(url?: string | null): string | null {
   if (!url || typeof url !== "string") return null;
@@ -65,7 +77,7 @@ function buildRentalItemListEntity(
               "@type": "Offer",
               price,
               priceCurrency: listing.currency || "USD",
-              availability: "https://schema.org/InStock",
+              availability: rentalSchemaAvailability(listing),
               businessFunction: "http://purl.org/goodrelations/v1#LeaseOut",
             }
           : undefined;

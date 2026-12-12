@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { Bath, Bed, CalendarCheck, Car, MapPin, Ruler, Trees } from "lucide-react";
 import { notFound } from "next/navigation";
-import { CrmAvailabilityBadge } from "@/components/property/crm-availability-badge";
+import {
+  CrmAvailabilityBadge,
+  availabilityLabel,
+  publicAvailabilityStatus,
+} from "@/components/property/crm-availability-badge";
 import { PropertyGallery } from "@/components/property/property-gallery";
 import { PropertyDescription } from "@/components/property/property-description";
 import { PropertyFeaturesTable } from "@/components/property/property-features-table";
@@ -101,6 +105,8 @@ export default async function PropertyDetailPage({ params }: Props) {
     process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ||
     "250784806641";
   const listingBadge = getListingBadge(property);
+  const availabilityStatus = publicAvailabilityStatus(property);
+  const availabilityText = availabilityLabel(availabilityStatus);
   const propertyUrl = `https://kigalirent.com/properties/${slug}`;
   const pricePeriod = property.listing_type !== "sale" ? property.price_period : null;
   const priceLabel = formatPrice(property.price, property.currency, pricePeriod);
@@ -120,6 +126,7 @@ export default async function PropertyDetailPage({ params }: Props) {
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-wrap gap-2 mb-4">
             <span className="badge-gold px-3 py-1 rounded text-xs inline-block">{listingBadge}</span>
+            <CrmAvailabilityBadge size="md" status={availabilityStatus} />
             {property.is_available === false && (
               <span className="bg-white/15 text-white text-xs font-bold tracking-widest uppercase px-3 py-1 rounded border border-white/30">
                 No longer available
@@ -164,10 +171,7 @@ export default async function PropertyDetailPage({ params }: Props) {
                   <Bath className="text-gold-500" /> {property.bathrooms} Bathrooms
                 </span>
               )}
-              <CrmAvailabilityBadge
-                size="md"
-                status={property.crm_availability_status || (property.crm_available ? "AVAILABLE" : null)}
-              />
+              <CrmAvailabilityBadge size="md" status={availabilityStatus} />
               {property.parking_spaces != null && property.parking_spaces > 0 ? (
                 <span className="flex items-center gap-2">
                   <Car className="text-gold-500" /> {property.parking_spaces} Parking space{property.parking_spaces === 1 ? "" : "s"}
@@ -265,6 +269,10 @@ export default async function PropertyDetailPage({ params }: Props) {
                   <dt className="text-gray-500 dark:text-gray-400">Price</dt>
                   <dd className="text-navy-800 dark:text-white font-medium">{priceLabel}</dd>
                 </div>
+                <div>
+                  <dt className="text-gray-500 dark:text-gray-400">Availability</dt>
+                  <dd className="text-navy-800 dark:text-white font-medium">{availabilityText}</dd>
+                </div>
                 {property.bedrooms != null && (
                   <div>
                     <dt className="text-gray-500 dark:text-gray-400">Bedrooms</dt>
@@ -315,6 +323,9 @@ export default async function PropertyDetailPage({ params }: Props) {
 
           <div className="lg:sticky lg:top-24 h-fit">
             <div className="bg-white dark:bg-card rounded-2xl shadow-xl p-8 border">
+              <div className="mb-4">
+                <CrmAvailabilityBadge size="md" status={availabilityStatus} />
+              </div>
               <PropertyPrice
                 className="mb-6"
                 price={property.price}

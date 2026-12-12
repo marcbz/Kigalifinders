@@ -639,7 +639,7 @@ export function PropertyFormModal({ property, open, onClose }: PropertyFormModal
                 <option value="UNAVAILABLE">Unavailable</option>
               </select>
               <p className="text-xs text-gray-400 mt-1">
-                Same badge as Property CRM. Sale listings use Sold; rentals use Rented. Leave blank to hide it.
+                Sale listings use Sold; rentals use Rented. The website always shows Available, Reserved, Rented, Sold, or Unavailable. Choosing a status here sets what customers see.
               </p>
             </div>
             <div>

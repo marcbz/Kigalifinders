@@ -55,9 +55,31 @@ export function buildPropertyMetaDescription(property: {
   bedrooms?: number | null;
   bathrooms?: number | null;
   listing_type?: string;
+  crm_availability_status?: string | null;
 }): string {
-  if (property.meta_description?.trim()) return property.meta_description.trim();
-  if (property.short_description?.trim()) return property.short_description.trim();
+  const availability = (property.crm_availability_status || "").toUpperCase();
+  const availabilityBit =
+    availability === "AVAILABLE"
+      ? "Available"
+      : availability === "RESERVED"
+        ? "Reserved"
+        : availability === "RENTED"
+          ? "Rented"
+          : availability === "SOLD"
+            ? "Sold"
+            : availability === "UNAVAILABLE"
+              ? "Unavailable"
+              : "";
+  if (property.meta_description?.trim()) {
+    const base = property.meta_description.trim();
+    return availabilityBit && !base.toLowerCase().includes(availabilityBit.toLowerCase())
+      ? `${base} Status: ${availabilityBit}.`
+      : base;
+  }
+  if (property.short_description?.trim()) {
+    const base = property.short_description.trim();
+    return availabilityBit ? `${base} Status: ${availabilityBit}.` : base;
+  }
 
   const location = property.neighborhood_name || property.district_name || "Kigali";
   const priceBit = formatPrice(
@@ -72,7 +94,7 @@ export function buildPropertyMetaDescription(property: {
     .filter(Boolean)
     .join(", ");
 
-  return `${property.title} in ${location} — ${priceBit}${specs ? `. ${specs}` : ""}. Listed on Kigali Rent.`;
+  return `${property.title} in ${location} — ${priceBit}${specs ? `. ${specs}` : ""}.${availabilityBit ? ` ${availabilityBit}.` : ""} Listed on Kigali Rent.`;
 }
 
 export function buildFaqPageJsonLd(faqs: { question: string; answer: string }[]) {

@@ -15,6 +15,14 @@ function absoluteAssetUrl(url?: string | null): string | null {
   }
 }
 
+function schemaAvailability(property: PropertyDetail): string {
+  const status = (property.crm_availability_status || "").toUpperCase();
+  if (status === "RESERVED") return "https://schema.org/LimitedAvailability";
+  if (status === "RENTED" || status === "SOLD") return "https://schema.org/SoldOut";
+  if (status === "UNAVAILABLE" || property.is_available === false) return "https://schema.org/OutOfStock";
+  return "https://schema.org/InStock";
+}
+
 export function buildPropertyListingJsonLd(property: PropertyDetail, propertyUrl: string) {
   const price = property.usd_price ?? property.price;
   const addressParts: Record<string, string> = {
@@ -51,10 +59,7 @@ export function buildPropertyListingJsonLd(property: PropertyDetail, propertyUrl
       "@type": "Offer",
       price,
       priceCurrency: property.currency || "USD",
-      availability:
-        property.is_available !== false
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
+      availability: schemaAvailability(property),
       businessFunction:
         property.listing_type === "sale" ? "http://purl.org/goodrelations/v1#Sell" : "http://purl.org/goodrelations/v1#LeaseOut",
     },

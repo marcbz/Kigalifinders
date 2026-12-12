@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { PropertyListItem } from "@/types";
 import { getListingBadge, getPropertyAreaLabel, getPropertyImageAlt } from "@/lib/property-features";
 import { getPropertyHref } from "@/lib/property-url";
-import { CrmAvailabilityBadge } from "@/components/property/crm-availability-badge";
+import { CrmAvailabilityBadge, publicAvailabilityStatus } from "@/components/property/crm-availability-badge";
 import { ListingImage } from "@/components/property/listing-image";
 import { PropertyCardActions } from "@/components/property/property-card-actions";
 import { PropertyImageFrame } from "@/components/property/property-image-frame";
@@ -51,6 +51,9 @@ export function PropertyCard({ property }: PropertyCardProps) {
             </span>
           )}
         </div>
+        <div className="absolute bottom-3 left-3 z-10">
+          <CrmAvailabilityBadge status={publicAvailabilityStatus(property)} />
+        </div>
         <PropertyCardActions title={property.title} slug={property.slug} />
       </PropertyImageFrame>
 
@@ -72,9 +75,7 @@ export function PropertyCard({ property }: PropertyCardProps) {
           {property.bathrooms != null && (
             <span className="flex items-center gap-1"><Bath className="w-4 h-4 text-gold-500" /> {property.bathrooms} Baths</span>
           )}
-          <CrmAvailabilityBadge
-            status={property.crm_availability_status || (property.crm_available ? "AVAILABLE" : null)}
-          />
+          <CrmAvailabilityBadge status={publicAvailabilityStatus(property)} />
           {areaLabel && (
             <span className="flex items-center gap-1">
               <Ruler className="w-4 h-4 text-gold-500" />

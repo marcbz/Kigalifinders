@@ -305,6 +305,12 @@ async def _neighborhoods_with_counts(db: AsyncSession) -> list[dict[str, Any]]:
     return out
 
 
+def _public_listing_availability(prop) -> str:
+    from app.repositories.property_repository import public_availability_status
+
+    return public_availability_status(prop)
+
+
 def _listing_card(prop, query: dict) -> dict[str, Any]:
     from app.services.fx import effective_usd_price
 
@@ -329,6 +335,8 @@ def _listing_card(prop, query: dict) -> dict[str, Any]:
         "last_verified_at": prop.last_verified_at.isoformat() if prop.last_verified_at else None,
         "data_source_kind": prop.data_source_kind or "verified_kigali_rent",
         "status": prop.status.value if hasattr(prop.status, "value") else str(prop.status),
+        "crm_availability_status": _public_listing_availability(prop),
+        "crm_available": _public_listing_availability(prop) == "AVAILABLE",
         "relevance_score": score_property(prop, query),
     }
 

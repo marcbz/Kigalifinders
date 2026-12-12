@@ -31,6 +31,30 @@ const STYLES: Record<
   },
 };
 
+const PUBLIC_STATUSES = new Set(["AVAILABLE", "RESERVED", "RENTED", "SOLD", "UNAVAILABLE"]);
+
+export function publicAvailabilityStatus(property: {
+  crm_availability_status?: string | null;
+  crm_available?: boolean;
+  is_available?: boolean;
+  status?: string | null;
+}): string {
+  const raw = (property.crm_availability_status || "").toUpperCase();
+  if (PUBLIC_STATUSES.has(raw)) return raw;
+  if (property.crm_available) return "AVAILABLE";
+  const listingStatus = (property.status || "").toLowerCase();
+  if (listingStatus === "rented") return "RENTED";
+  if (listingStatus === "sold") return "SOLD";
+  if (property.is_available === false || (listingStatus && listingStatus !== "published")) {
+    return "UNAVAILABLE";
+  }
+  return "AVAILABLE";
+}
+
+export function availabilityLabel(status: string): string {
+  return STYLES[status]?.label || "Available";
+}
+
 export function CrmAvailabilityBadge({
   status,
   size = "sm",
@@ -51,6 +75,7 @@ export function CrmAvailabilityBadge({
   return (
     <span
       className={`inline-flex items-center font-bold uppercase tracking-wide shadow-sm ${sizing} ${className}`}
+      aria-label={`Availability: ${label}`}
     >
       <Icon className="w-3.5 h-3.5" aria-hidden />
       {label}

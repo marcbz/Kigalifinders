@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ListingImage } from "@/components/property/listing-image";
+import { CrmAvailabilityBadge, publicAvailabilityStatus } from "@/components/property/crm-availability-badge";
 import { ResearchChart } from "@/components/research/research-charts";
 import { getPropertyImageAlt } from "@/lib/property-features";
 import { getPropertyHref } from "@/lib/property-url";
@@ -31,6 +32,9 @@ export type RentalListingCardData = {
   district_name?: string | null;
   property_type_name?: string | null;
   primary_image?: string | null;
+  crm_availability_status?: string | null;
+  crm_available?: boolean;
+  status?: string | null;
 };
 
 /** Compact, crawlable refine control — attributes stay in HTML, not a dominant filter panel. */
@@ -174,9 +178,15 @@ export function RentalListingsSection({
                         optimizeWidth={800}
                       />
                     ) : null}
+                    <div className="absolute bottom-3 left-3">
+                      <CrmAvailabilityBadge status={publicAvailabilityStatus(p)} />
+                    </div>
                   </div>
                   <div className="p-4">
                     <h3 className="font-serif font-semibold text-navy-800 dark:text-white line-clamp-2">{p.title}</h3>
+                    <div className="mt-2">
+                      <CrmAvailabilityBadge status={publicAvailabilityStatus(p)} />
+                    </div>
                     <p className="text-gold-600 font-semibold mt-1">
                       ${(p.usd_price ?? p.price).toLocaleString()}/month
                     </p>

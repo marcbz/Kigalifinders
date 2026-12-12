@@ -33,6 +33,9 @@ function toListItem(p: SavedPropertySnapshot): PropertyListItem {
     area_sqm: p.area_sqm ?? undefined,
     lot_size_sqm: p.lot_size_sqm ?? undefined,
     property_type_name: p.property_type_name ?? undefined,
+    crm_availability_status: p.crm_availability_status,
+    crm_available: p.crm_available,
+    status: p.status ?? "published",
   };
 }
 

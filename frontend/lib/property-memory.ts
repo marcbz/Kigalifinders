@@ -20,6 +20,9 @@ export type SavedPropertySnapshot = {
   is_furnished?: boolean;
   has_title_deed?: boolean;
   property_type_name?: string | null;
+  crm_availability_status?: string | null;
+  crm_available?: boolean;
+  status?: string | null;
   viewedAt?: string;
 };
 
@@ -78,6 +81,9 @@ export function toSavedSnapshot(property: {
   is_furnished?: boolean;
   has_title_deed?: boolean;
   property_type_name?: string | null;
+  crm_availability_status?: string | null;
+  crm_available?: boolean;
+  status?: string | null;
 }): SavedPropertySnapshot {
   return {
     id: property.id,
@@ -98,5 +104,8 @@ export function toSavedSnapshot(property: {
     is_furnished: property.is_furnished,
     has_title_deed: property.has_title_deed,
     property_type_name: property.property_type_name,
+    crm_availability_status: property.crm_availability_status,
+    crm_available: property.crm_available,
+    status: property.status,
   };
 }

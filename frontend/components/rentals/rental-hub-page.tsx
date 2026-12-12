@@ -30,6 +30,9 @@ type Listing = {
   property_type_name?: string;
   primary_image?: string;
   relevance_score?: number;
+  crm_availability_status?: string | null;
+  crm_available?: boolean;
+  status?: string;
 };
 
 type Snap = {

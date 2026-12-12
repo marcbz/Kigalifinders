@@ -27,6 +27,25 @@ from app.schemas import (
 )
 from app.core.neighborhood_groups import expanded_neighborhood_slugs
 
+PUBLIC_AVAILABILITY_STATUSES = ("AVAILABLE", "RESERVED", "RENTED", "SOLD", "UNAVAILABLE")
+
+
+def public_availability_status(prop: Property) -> str:
+    """Customer-facing availability for every public listing."""
+    raw = (getattr(prop, "availability_status", None) or "AVAILABLE").upper()
+    status = prop.status
+    if status == PropertyStatusEnum.SOLD:
+        return "SOLD"
+    if status == PropertyStatusEnum.RENTED:
+        return "SOLD" if raw == "SOLD" else "RENTED"
+    if status != PropertyStatusEnum.PUBLISHED:
+        if raw in ("RESERVED", "RENTED", "SOLD", "UNAVAILABLE"):
+            return raw
+        return "UNAVAILABLE"
+    if raw in PUBLIC_AVAILABILITY_STATUSES:
+        return raw
+    return "AVAILABLE"
+
 
 def _filterable_usd_price():
     """USD amount used for public price-range filters (UI ranges are in USD)."""
@@ -121,20 +140,8 @@ class PropertyRepository:
                 if prop.status == PropertyStatusEnum.PUBLISHED
                 else "This property is no longer verified as available."
             ),
-            crm_available=(
-                bool(getattr(prop, "show_availability_badge", False))
-                and prop.availability_status == "AVAILABLE"
-                and prop.status == PropertyStatusEnum.PUBLISHED
-            ),
-            crm_availability_status=(
-                prop.availability_status
-                if (
-                    bool(getattr(prop, "show_availability_badge", False))
-                    and prop.status == PropertyStatusEnum.PUBLISHED
-                    and prop.availability_status in ("AVAILABLE", "RESERVED", "RENTED", "SOLD", "UNAVAILABLE")
-                )
-                else None
-            ),
+            crm_available=public_availability_status(prop) == "AVAILABLE",
+            crm_availability_status=public_availability_status(prop),
         )
 
     def _to_detail(self, prop: Property) -> PropertyDetail:
