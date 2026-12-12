@@ -16,7 +16,7 @@ function toListItem(p: SavedPropertySnapshot): PropertyListItem {
     title: p.title,
     slug: p.slug,
     listing_type: p.listing_type,
-    status: "published",
+    status: p.status ?? "published",
     price: p.price,
     previous_price: p.previous_price ?? undefined,
     currency: p.currency,
@@ -35,7 +35,6 @@ function toListItem(p: SavedPropertySnapshot): PropertyListItem {
     property_type_name: p.property_type_name ?? undefined,
     crm_availability_status: p.crm_availability_status,
     crm_available: p.crm_available,
-    status: p.status ?? "published",
   };
 }
 
