@@ -137,6 +137,8 @@ class ScoredPropertyCard(BaseModel):
     data_source_kind: str = "verified_kigali_rent"
     status: str
     relevance_score: float
+    crm_availability_status: Optional[str] = None
+    crm_available: bool = False
 
 
 class MarketSnapshotPublic(BaseModel):

@@ -40,6 +40,12 @@ METHODOLOGY = (
 )
 
 
+def _public_card_availability(prop) -> str:
+    from app.repositories.property_repository import public_availability_status
+
+    return public_availability_status(prop)
+
+
 def _card(prop, query: dict) -> ScoredPropertyCard:
     primary = next((img.url for img in prop.images if img.is_primary), None)
     if not primary and prop.images:
@@ -63,6 +69,8 @@ def _card(prop, query: dict) -> ScoredPropertyCard:
         data_source_kind=prop.data_source_kind or "verified_kigali_rent",
         status=prop.status.value if hasattr(prop.status, "value") else str(prop.status),
         relevance_score=score_property(prop, query),
+        crm_availability_status=_public_card_availability(prop),
+        crm_available=_public_card_availability(prop) == "AVAILABLE",
     )
 
 
